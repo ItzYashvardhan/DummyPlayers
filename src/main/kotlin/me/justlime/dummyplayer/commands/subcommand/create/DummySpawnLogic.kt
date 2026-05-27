@@ -1,8 +1,7 @@
 package me.justlime.dummyplayer.commands.subcommand.create
 
 import com.hypixel.hytale.component.Ref
-import com.hypixel.hytale.math.vector.Vector3d
-import com.hypixel.hytale.math.vector.Vector3f
+import com.hypixel.hytale.math.vector.Rotation3f
 import com.hypixel.hytale.server.core.Message
 import com.hypixel.hytale.server.core.command.system.arguments.types.Coord
 import com.hypixel.hytale.server.core.command.system.arguments.types.RelativeFloat
@@ -15,6 +14,7 @@ import com.hypixel.hytale.server.core.universe.world.storage.EntityStore
 import me.justlime.dummyplayer.model.enums.DummyValidationResult
 import me.justlime.dummyplayer.service.DummyPlayerService
 import me.justlime.dummyplayer.utilities.Utilities
+import org.joml.Vector3d
 import kotlin.math.ceil
 import kotlin.math.sqrt
 
@@ -45,7 +45,7 @@ object DummySpawnLogic {
         val executorTransform =
             world.entityStore.store.getComponent(refStore, TransformComponent.getComponentType())?.clone()
         val basePos = executorTransform?.position ?: Vector3d(0.0, 0.0, 0.0)
-        val baseRot = executorTransform?.rotation ?: Vector3f(0.0f, 0.0f, 0.0f)
+        val baseRot = executorTransform?.rotation ?: Rotation3f(0.0f, 0.0f, 0.0f)
 
         val finalX = xCoord?.resolveXZ(basePos.x) ?: basePos.x
         val finalZ = zCoord?.resolveXZ(basePos.z) ?: basePos.z
@@ -59,7 +59,7 @@ object DummySpawnLogic {
 
         val position = Vector3d(finalX, finalY, finalZ)
 
-        val rotation = Vector3f(
+        val rotation = Rotation3f(
             pitchRot?.resolve(baseRot.x) ?: baseRot.x,
             yawRot?.resolve(baseRot.y) ?: baseRot.y,
             rollRot?.resolve(baseRot.z) ?: baseRot.z

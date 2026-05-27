@@ -1,6 +1,7 @@
 package me.justlime.dummyplayer.network
 
 import com.hypixel.hytale.protocol.ToClientPacket
+import com.hypixel.hytale.protocol.io.ChannelConnection
 import com.hypixel.hytale.protocol.packets.connection.Ping
 import com.hypixel.hytale.protocol.packets.connection.Pong
 import com.hypixel.hytale.protocol.packets.connection.PongType
@@ -10,19 +11,17 @@ import com.hypixel.hytale.server.core.auth.PlayerAuthentication
 import com.hypixel.hytale.server.core.io.ProtocolVersion
 import com.hypixel.hytale.server.core.io.handlers.game.GamePacketHandler
 import com.hypixel.hytale.server.core.modules.time.WorldTimeResource
-import io.netty.channel.embedded.EmbeddedChannel
 import me.justlime.dummyplayer.listener.DummyChatListener
 import java.time.Instant
 import java.util.concurrent.CompletableFuture
-import java.util.concurrent.TimeUnit
 
 
 class DummyPacketHandler(
-    val embeddedChannel: EmbeddedChannel,
+    channelConnection: ChannelConnection,
     protocolVersion: ProtocolVersion,
     authentication: PlayerAuthentication,
     val simulatedPingMs: Long,
-) : GamePacketHandler(embeddedChannel, protocolVersion, authentication) {
+) : GamePacketHandler(channelConnection, protocolVersion, authentication) {
     override fun getIdentifier(): String {
         return "DummyConnection"
     }
@@ -35,17 +34,20 @@ class DummyPacketHandler(
             DummyChatListener.onPacketSend(dummyName, message)
             return
         }
+
         if (packet is Ping) {
             val instantData = WorldTimeResource.instantToInstantData(Instant.now())
-            embeddedChannel.writeInbound(Pong(packet.id, instantData, PongType.Raw, 0.toShort()))
-            embeddedChannel.writeInbound(Pong(packet.id, instantData, PongType.Direct, 0.toShort()))
+            handlePong(Pong(packet.id, instantData, PongType.Raw, 0.toShort()))
+            handlePong(Pong(packet.id, instantData, PongType.Direct, 0.toShort()))
+
             if (simulatedPingMs > 0) {
-                embeddedChannel.eventLoop().schedule({
-                    val tickInstantData = WorldTimeResource.instantToInstantData(Instant.now())
-                    embeddedChannel.writeInbound(Pong(packet.id, tickInstantData, PongType.Tick, 0.toShort()))
-                }, simulatedPingMs, TimeUnit.MILLISECONDS)
+//                TODO
+//                scheduler.schedule({
+//                    val tickInstantData = WorldTimeResource.instantToInstantData(Instant.now())
+//                    handlePong(Pong(packet.id, tickInstantData, PongType.Tick, 0.toShort()))
+//                }, simulatedPingMs, TimeUnit.MILLISECONDS)
             } else {
-                embeddedChannel.writeInbound(Pong(packet.id, instantData, PongType.Tick, 0.toShort()))
+                handlePong(Pong(packet.id, instantData, PongType.Tick, 0.toShort()))
             }
             return
         }

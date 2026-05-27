@@ -1,9 +1,9 @@
 package me.justlime.dummyplayer.service
 
 import com.hypixel.hytale.component.Holder
+import com.hypixel.hytale.math.vector.Rotation3f
+import com.hypixel.hytale.math.vector.Rotation3fc
 import com.hypixel.hytale.math.vector.Transform
-import com.hypixel.hytale.math.vector.Vector3d
-import com.hypixel.hytale.math.vector.Vector3f
 import com.hypixel.hytale.protocol.NetworkChannel
 import com.hypixel.hytale.protocol.PlayerSkin
 import com.hypixel.hytale.protocol.Position
@@ -40,11 +40,12 @@ import com.hypixel.hytale.server.npc.role.Role
 import com.hypixel.hytale.server.npc.role.support.RoleStats
 import com.hypixel.hytale.server.npc.systems.RoleChangeSystem
 import com.hypixel.hytale.server.npc.util.expression.ExecutionContext
-import io.netty.channel.embedded.EmbeddedChannel
+import me.justlime.dummyplayer.channels.DummyChannelConnection
 import me.justlime.dummyplayer.component.DummyPlayerComponent
 import me.justlime.dummyplayer.listener.DummyPlayerEvent
 import me.justlime.dummyplayer.model.enums.DummyValidationResult
 import me.justlime.dummyplayer.network.DummyPacketHandler
+import org.joml.Vector3d
 import java.util.*
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
@@ -63,7 +64,7 @@ object DummyPlayerService {
         username: String,
         ping: Long,
         position: Vector3d,
-        rotation: Vector3f,
+        rotation: Rotation3f,
         skin: PlayerSkin
     ): CompletableFuture<DummyValidationResult> {
         val uuid = getDummyUUID(username)
@@ -79,12 +80,12 @@ object DummyPlayerService {
 
         // Core Network Objects
         val holder = EntityStore.REGISTRY.newHolder()
-        val embeddedChannel = EmbeddedChannel()
+        val channelConnection = DummyChannelConnection()
         val protocolVersion = ProtocolVersion(ProtocolSettings.PROTOCOL_VERSION)
         val authentication = PlayerAuthentication(uuid, username)
-        val dummyHandler = DummyPacketHandler(embeddedChannel, protocolVersion, authentication,ping)
+        val dummyHandler = DummyPacketHandler(channelConnection, protocolVersion, authentication, ping)
         for (nc in NetworkChannel.VALUES) {
-            dummyHandler.setChannel(nc, embeddedChannel)
+            dummyHandler.setChannel(nc, channelConnection)
         }
         val event = DummyPlayerEvent.setupConnect(dummyHandler, username, uuid, authentication)
         if (event != null && event.isCancelled) {
@@ -94,11 +95,22 @@ object DummyPlayerService {
 
         // Setup Entity
         val chunkTracker = ChunkTracker()
-        val spawnRot = Vector3f(rotation.x, rotation.y, rotation.z)
+        val spawnRot = Rotation3f(rotation.x, rotation.y, rotation.z)
         val spawnPos = Vector3d(position.x, position.y + 1.0, position.z)
         val spawnTransform = Transform(spawnPos, spawnRot)
         val dummyRef = PlayerRef(holder, uuid, username, "en_US", dummyHandler, chunkTracker)
-        setupHolderComponents(holder, dummyRef, chunkTracker, uuid, skin, dummyHandler, username, spawnPos, spawnRot, world)
+        setupHolderComponents(
+            holder,
+            dummyRef,
+            chunkTracker,
+            uuid,
+            skin,
+            dummyHandler,
+            username,
+            spawnPos,
+            spawnRot,
+            world
+        )
 
         // Add to World
         modifyUniversePlayersMap { it[uuid] = dummyRef }
@@ -152,7 +164,7 @@ object DummyPlayerService {
             tabListRemovePlayer(world, uuid)
         }
         try {
-            dummyRef.packetHandler.channel.close()
+            dummyRef.packetHandler.channel.closeConnection()
         } catch (_: Exception) {
             // Ignore if already closed
         }
@@ -203,7 +215,7 @@ object DummyPlayerService {
     internal fun createNPCEntity(
         holder: Holder<EntityStore>,
         position: Vector3d? = null,
-        rotation: Vector3f? = null,
+        rotation: Rotation3fc? = null,
         world: World? = null
     ): NPCEntity {
         val npcEntity = NPCEntity()
@@ -241,7 +253,9 @@ object DummyPlayerService {
 
         val role = NPCPlugin.buildRole(roleBuilder, builderInfo, builderSupport, roleIndex)
         npcEntity.role = role
-        role.spawned(holder, npcEntity)
+        if (world != null) {
+            role.spawned(holder, npcEntity, world.entityStore.store)
+        }
         return npcEntity
     }
 
@@ -254,7 +268,7 @@ object DummyPlayerService {
         dummyHandler: DummyPacketHandler,
         username: String,
         spawnPos: Vector3d,
-        spawnRot: Vector3f,
+        spawnRot: Rotation3f,
         world: World
     ) {
         // Core Reference & Tracking
@@ -282,6 +296,7 @@ object DummyPlayerService {
         holder.putComponent(ModelComponent.getComponentType(), ModelComponent(CosmeticsModule.get().createModel(skin)))
         holder.putComponent(Nameplate.getComponentType(), Nameplate(username))
         holder.putComponent(DisplayNameComponent.getComponentType(), DisplayNameComponent(Message.raw(username)))
+        holder.putComponent(PersistentDisplayName.getComponentType(), PersistentDisplayName(Message.raw(username)))
 
         // NPC Specifics
         holder.addComponent(DummyPlayerComponent.getComponentType(), DummyPlayerComponent())
@@ -289,11 +304,11 @@ object DummyPlayerService {
         holder.addComponent(NPCEntity.getComponentType()!!, npcEntity)
         holder.addComponent(
             InteractionModule.get().interactionManagerComponent,
-            InteractionManager(npcEntity, null, NPCInteractionSimulationHandler())
+            InteractionManager(null, NPCInteractionSimulationHandler())
         )
 
         // Network / Viewer
-        dummyHandler.setPlayerRef(dummyRef, playerComponent)
+        dummyHandler.playerRef = dummyRef
         val entityViewer = EntityTrackerSystems.EntityViewer(playerComponent.viewRadius * 32, dummyHandler)
         holder.addComponent(EntityTrackerSystems.EntityViewer.getComponentType(), entityViewer)
     }
