@@ -25,13 +25,14 @@ class SetSpawnCommand : AbstractPlayerCommand("setspawn", "Set Dummy Spawnpoint"
     private val yArg: OptionalArg<Coord> = withOptionalArg("y", "Y coordinate", ArgTypes.RELATIVE_DOUBLE_COORD)
     private val zArg: OptionalArg<Coord> = withOptionalArg("z", "Z coordinate", ArgTypes.RELATIVE_DOUBLE_COORD)
     private val yawArg: OptionalArg<RelativeFloat> = withOptionalArg("yaw", "Yaw rotation", ArgTypes.RELATIVE_FLOAT)
-    private val pitchArg: OptionalArg<RelativeFloat> = withOptionalArg("pitch", "Pitch rotation", ArgTypes.RELATIVE_FLOAT)
+    private val pitchArg: OptionalArg<RelativeFloat> =
+        withOptionalArg("pitch", "Pitch rotation", ArgTypes.RELATIVE_FLOAT)
     private val rollArg: OptionalArg<RelativeFloat> = withOptionalArg("roll", "Roll rotation", ArgTypes.RELATIVE_FLOAT)
 
     override fun canGeneratePermission(): Boolean = false
 
     init {
-         requirePermission(HytalePermissions.fromCommand("dummy.follow"))
+        requirePermission(HytalePermissions.fromCommand("dummy.follow"))
     }
 
     override fun execute(
@@ -42,15 +43,27 @@ class SetSpawnCommand : AbstractPlayerCommand("setspawn", "Set Dummy Spawnpoint"
         world: World
     ) {
         val name = nameArgument.get(context)
-        val store = world.entityStore.store
-        val executorTransform = store.getComponent(refStore, TransformComponent.getComponentType())?.clone()
+        val worldStore = world.entityStore.store
+
+        val dummyPlayerRef = DummyPlayerService.getDummy(name)
+        if (dummyPlayerRef == null) {
+            context.sendMessage(Message.raw("Could not find a dummy named '$name'."))
+            return
+        }
+
+        val dummyEntityRef = dummyPlayerRef.reference
+        if (dummyEntityRef == null || !dummyEntityRef.isValid) {
+            context.sendMessage(Message.raw("Dummy '$name' is not in a valid state."))
+            return
+        }
+
+        val executorTransform = worldStore.getComponent(dummyEntityRef, TransformComponent.getComponentType())?.clone()
         val basePos = executorTransform?.position ?: Vector3d(0.0, 0.0, 0.0)
         val baseRot = executorTransform?.rotation ?: Rotation3f(0.0f, 0.0f, 0.0f)
 
         val x = xArg.get(context)?.resolveXZ(basePos.x) ?: basePos.x
         val z = zArg.get(context)?.resolveXZ(basePos.z) ?: basePos.z
 
-        // Safely resolve Y
         val y = try {
             yArg.get(context)?.resolveYAtWorldCoords(basePos.y, world, x, z) ?: basePos.y
         } catch (e: Exception) {
@@ -62,10 +75,9 @@ class SetSpawnCommand : AbstractPlayerCommand("setspawn", "Set Dummy Spawnpoint"
         val pitch = pitchArg.get(context)?.resolve(baseRot.x) ?: baseRot.x
         val roll = rollArg.get(context)?.resolve(baseRot.z) ?: baseRot.z
 
-
         val pos = Vector3d(x, y, z)
-        val rot = Rotation3f(yaw, pitch, roll)
-        DummyPlayerService.setSpawnPoint(name, pos, rot)
+
+        DummyPlayerService.setPlayerCustomSpawn(dummyEntityRef, worldStore, world.name, pos, "${name}_spawn")
         context.sendMessage(Message.raw("Spawn point updated for $name"))
     }
 }

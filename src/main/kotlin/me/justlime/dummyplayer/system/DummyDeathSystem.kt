@@ -10,6 +10,7 @@ import com.hypixel.hytale.server.core.modules.entity.damage.DeferredCorpseRemova
 import com.hypixel.hytale.server.core.universe.PlayerRef
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore
 import me.justlime.dummyplayer.component.DummyPlayerComponent
+import me.justlime.dummyplayer.component.DummyRespawnTimerComponent
 
 class DummyDeathSystem : DeathSystems.OnDeathSystem() {
 
@@ -28,19 +29,9 @@ class DummyDeathSystem : DeathSystems.OnDeathSystem() {
         store: Store<EntityStore>,
         commandBuffer: CommandBuffer<EntityStore>
     ) {
-        val isDead = store.getArchetype(ref).contains(DeathComponent.getComponentType())
-
-        if (isDead) {
-            val world = store.externalData.world
-            world.execute {
-                if (ref.isValid) {
-                    val isDead = store.getArchetype(ref).contains(DeathComponent.getComponentType())
-                    if (isDead) {
-                        store.removeComponentIfExists(ref, DeferredCorpseRemoval.getComponentType())
-                        DeathComponent.respawn(store, ref)
-                    }
-                }
-            }
-        }
+        commandBuffer.removeComponent(ref, DeferredCorpseRemoval.getComponentType())
+        val comp = DummyRespawnTimerComponent()
+        comp.timeRemaining = 3.0f
+        commandBuffer.addComponent(ref, DummyRespawnTimerComponent.getComponentType(), comp)
     }
 }

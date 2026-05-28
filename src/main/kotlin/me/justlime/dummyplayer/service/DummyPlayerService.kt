@@ -1,7 +1,8 @@
 package me.justlime.dummyplayer.service
 
-import com.hypixel.hytale.builtin.beds.BedsPlugin
 import com.hypixel.hytale.component.Holder
+import com.hypixel.hytale.component.Ref
+import com.hypixel.hytale.component.Store
 import com.hypixel.hytale.math.vector.Rotation3f
 import com.hypixel.hytale.math.vector.Rotation3fc
 import com.hypixel.hytale.math.vector.Transform
@@ -20,6 +21,7 @@ import com.hypixel.hytale.server.core.cosmetics.CosmeticsModule
 import com.hypixel.hytale.server.core.entity.InteractionManager
 import com.hypixel.hytale.server.core.entity.UUIDComponent
 import com.hypixel.hytale.server.core.entity.entities.Player
+import com.hypixel.hytale.server.core.entity.entities.player.data.PlayerRespawnPointData
 import com.hypixel.hytale.server.core.entity.nameplate.Nameplate
 import com.hypixel.hytale.server.core.io.ProtocolVersion
 import com.hypixel.hytale.server.core.modules.entity.component.*
@@ -31,7 +33,6 @@ import com.hypixel.hytale.server.core.modules.time.WorldTimeResource
 import com.hypixel.hytale.server.core.universe.PlayerRef
 import com.hypixel.hytale.server.core.universe.Universe
 import com.hypixel.hytale.server.core.universe.world.World
-import com.hypixel.hytale.server.core.universe.world.commands.worldconfig.WorldConfigSetSpawnCommand
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore
 import com.hypixel.hytale.server.npc.NPCPlugin
 import com.hypixel.hytale.server.npc.asset.builder.Builder
@@ -48,6 +49,7 @@ import me.justlime.dummyplayer.listener.DummyPlayerEvent
 import me.justlime.dummyplayer.model.enums.DummyValidationResult
 import me.justlime.dummyplayer.network.DummyPacketHandler
 import org.joml.Vector3d
+import org.joml.Vector3i
 import java.util.*
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
@@ -129,18 +131,22 @@ object DummyPlayerService {
         return result
     }
 
-
-    fun setSpawnPoint(username: String, position: Vector3d, rotation: Rotation3fc) {
-        val dummyRef = getDummy(username) ?: return
-        val entity = dummyRef.reference ?: return
-        if (!entity.isValid) return
-
-        WorldConfigSetSpawnCommand
-
-        val store = entity.store
-        val data  = dummyRef.
-        val npc = store.getComponent(entity, NPCEntity.getComponentType()!!) ?: return
-        npc.saveLeashInformation(position, rotation)
+    fun setPlayerCustomSpawn(
+        playerReference: Ref<EntityStore?>,
+        store: Store<EntityStore>,
+        worldName: String,
+        customPos: Vector3d,
+        spawnName: String = "Dummy Spawn"
+    ) {
+        val playerComponent = store.getComponent(playerReference, Player.getComponentType()) as? Player ?: return
+        val worldData = playerComponent.playerConfigData.getPerWorldData(worldName)
+        val blockPos = Vector3i(
+            customPos.x.toInt(),
+            customPos.y.toInt(),
+            customPos.z.toInt()
+        )
+        val dummyCustomSpawn = PlayerRespawnPointData(blockPos,customPos,spawnName)
+        worldData.setRespawnPoints(arrayOf(dummyCustomSpawn))
     }
 
     // ===========================================================================================

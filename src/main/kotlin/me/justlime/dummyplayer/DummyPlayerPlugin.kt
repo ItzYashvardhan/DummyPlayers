@@ -6,9 +6,11 @@ import com.hypixel.hytale.server.core.plugin.JavaPluginInit
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore
 import me.justlime.dummyplayer.commands.CommandManager
 import me.justlime.dummyplayer.component.DummyPlayerComponent
+import me.justlime.dummyplayer.component.DummyRespawnTimerComponent
 import me.justlime.dummyplayer.listener.ListenerManager
 import me.justlime.dummyplayer.service.DummyPlayerService
 import me.justlime.dummyplayer.system.DummyDeathSystem
+import me.justlime.dummyplayer.system.DummyRespawnTickingSystem
 import org.bstats.charts.SimplePie
 import org.bstats.hytale.Metrics
 
@@ -24,6 +26,9 @@ class DummyPlayerPlugin(init: JavaPluginInit) : JavaPlugin(init) {
     lateinit var dummyPlayerComponentType: ComponentType<EntityStore, DummyPlayerComponent>
         private set
 
+    lateinit var dummyRespawnTimerComponentType: ComponentType<EntityStore, DummyRespawnTimerComponent>
+        private set
+
     init {
         instance = this
         logger.atInfo().log("Hello from " + this.name + " version " + this.manifest.version.toString())
@@ -37,6 +42,7 @@ class DummyPlayerPlugin(init: JavaPluginInit) : JavaPlugin(init) {
         listener.register()
         listener.eventTest()
         entityStoreRegistry.registerSystem(DummyDeathSystem())
+        entityStoreRegistry.registerSystem(DummyRespawnTickingSystem())
         setupMetrics()
     }
 
@@ -52,6 +58,10 @@ class DummyPlayerPlugin(init: JavaPluginInit) : JavaPlugin(init) {
         dummyPlayerComponentType = this.entityStoreRegistry.registerComponent(
             DummyPlayerComponent::class.java,
             ::DummyPlayerComponent
+        )
+        dummyRespawnTimerComponentType = this.entityStoreRegistry.registerComponent(
+            DummyRespawnTimerComponent::class.java,
+            ::DummyRespawnTimerComponent
         )
     }
 }
