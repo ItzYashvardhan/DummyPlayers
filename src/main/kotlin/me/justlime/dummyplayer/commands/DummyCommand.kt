@@ -6,9 +6,10 @@ import com.hypixel.hytale.server.core.command.system.CommandContext
 import com.hypixel.hytale.server.core.permissions.HytalePermissions
 import com.hypixel.hytale.server.core.universe.Universe
 import me.justlime.dummyplayer.commands.subcommand.ChatDummyCommand
-import me.justlime.dummyplayer.commands.subcommand.create.CreateDummyCommand
 import me.justlime.dummyplayer.commands.subcommand.DeleteDummyCommand
+import me.justlime.dummyplayer.commands.subcommand.SetSpawnCommand
 import me.justlime.dummyplayer.commands.subcommand.UpdateDummyCommand
+import me.justlime.dummyplayer.commands.subcommand.create.CreateDummyCommand
 import me.justlime.dummyplayer.ui.UIManager
 import java.util.concurrent.CompletableFuture
 
@@ -20,8 +21,7 @@ class DummyCommand : AbstractCommand("dummy", "Manage dummy players") {
         addSubCommand(ChatDummyCommand())
         addSubCommand(DeleteDummyCommand())
         addSubCommand(UpdateDummyCommand())
-//        addSubCommand(FollowCommand())
-//        addSubCommand(CloneDummyCommand())
+        addSubCommand(SetSpawnCommand())
     }
 
     override fun execute(context: CommandContext): CompletableFuture<Void?>? {

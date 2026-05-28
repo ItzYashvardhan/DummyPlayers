@@ -1,5 +1,6 @@
 package me.justlime.dummyplayer.service
 
+import com.hypixel.hytale.builtin.beds.BedsPlugin
 import com.hypixel.hytale.component.Holder
 import com.hypixel.hytale.math.vector.Rotation3f
 import com.hypixel.hytale.math.vector.Rotation3fc
@@ -30,6 +31,7 @@ import com.hypixel.hytale.server.core.modules.time.WorldTimeResource
 import com.hypixel.hytale.server.core.universe.PlayerRef
 import com.hypixel.hytale.server.core.universe.Universe
 import com.hypixel.hytale.server.core.universe.world.World
+import com.hypixel.hytale.server.core.universe.world.commands.worldconfig.WorldConfigSetSpawnCommand
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore
 import com.hypixel.hytale.server.npc.NPCPlugin
 import com.hypixel.hytale.server.npc.asset.builder.Builder
@@ -113,7 +115,7 @@ object DummyPlayerService {
         )
 
         // Add to World
-        modifyUniversePlayersMap { it[uuid] = dummyRef }
+//        modifyUniversePlayersMap { it[uuid] = dummyRef }
         val result: CompletableFuture<DummyValidationResult> =
             world.addPlayer(dummyRef, spawnTransform)?.thenApply { ref ->
                 if (ref != null && ref.isValid) {
@@ -125,6 +127,20 @@ object DummyPlayerService {
             } ?: CompletableFuture.completedFuture(DummyValidationResult.Failure("Failed to add dummy to the world"))
         DummyPlayerEvent.connect(holder, dummyRef, world)
         return result
+    }
+
+
+    fun setSpawnPoint(username: String, position: Vector3d, rotation: Rotation3fc) {
+        val dummyRef = getDummy(username) ?: return
+        val entity = dummyRef.reference ?: return
+        if (!entity.isValid) return
+
+        WorldConfigSetSpawnCommand
+
+        val store = entity.store
+        val data  = dummyRef.
+        val npc = store.getComponent(entity, NPCEntity.getComponentType()!!) ?: return
+        npc.saveLeashInformation(position, rotation)
     }
 
     // ===========================================================================================
@@ -139,7 +155,6 @@ object DummyPlayerService {
         val entity = dummyRef.reference ?: return false
         if (!entity.isValid) return false
         val store = entity.store
-
         val skinComponent = PlayerSkinComponent(newSkin)
         store.putComponent(entity, PlayerSkinComponent.getComponentType(), skinComponent)
 
@@ -168,7 +183,7 @@ object DummyPlayerService {
         } catch (_: Exception) {
             // Ignore if already closed
         }
-        Universe.get().removePlayer(dummyRef)
+        dummyRef.packetHandler.disconnect(Message.raw("Dummy deleted by admin."))
         return true
     }
 
@@ -311,22 +326,6 @@ object DummyPlayerService {
         dummyHandler.playerRef = dummyRef
         val entityViewer = EntityTrackerSystems.EntityViewer(playerComponent.viewRadius * 32, dummyHandler)
         holder.addComponent(EntityTrackerSystems.EntityViewer.getComponentType(), entityViewer)
-    }
-
-    /**
-     * Reflectively add dummy to Universe. players map.
-     */
-    private fun modifyUniversePlayersMap(action: (MutableMap<UUID, PlayerRef>) -> Unit) {
-        try {
-            val universe = Universe.get()
-            val playersField = Universe::class.java.getDeclaredField("players")
-            playersField.isAccessible = true
-            @Suppress("UNCHECKED_CAST")
-            val playersMap = playersField.get(universe) as MutableMap<UUID, PlayerRef>
-            action(playersMap)
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
     }
 
     // Sends packet to update Tab List

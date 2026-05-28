@@ -8,6 +8,7 @@ import me.justlime.dummyplayer.commands.CommandManager
 import me.justlime.dummyplayer.component.DummyPlayerComponent
 import me.justlime.dummyplayer.listener.ListenerManager
 import me.justlime.dummyplayer.service.DummyPlayerService
+import me.justlime.dummyplayer.system.DummyDeathSystem
 import org.bstats.charts.SimplePie
 import org.bstats.hytale.Metrics
 
@@ -34,8 +35,8 @@ class DummyPlayerPlugin(init: JavaPluginInit) : JavaPlugin(init) {
         CommandManager.registerCommands(this)
         val listener = ListenerManager(this)
         listener.register()
-//        listener.eventTest()
-//        entityStoreRegistry.registerSystem(DummyDeathSystem()) TODO
+        listener.eventTest()
+        entityStoreRegistry.registerSystem(DummyDeathSystem())
         setupMetrics()
     }
 

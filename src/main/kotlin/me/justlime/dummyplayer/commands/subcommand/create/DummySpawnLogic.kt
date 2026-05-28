@@ -41,9 +41,9 @@ object DummySpawnLogic {
             playerRef.sendMessage(Message.raw("Limiting spawn to 100 dummies for performance."))
             safeAmount = 100
         }
+        val store = world.entityStore.store
 
-        val executorTransform =
-            world.entityStore.store.getComponent(refStore, TransformComponent.getComponentType())?.clone()
+        val executorTransform = store.getComponent(refStore, TransformComponent.getComponentType())?.clone()
         val basePos = executorTransform?.position ?: Vector3d(0.0, 0.0, 0.0)
         val baseRot = executorTransform?.rotation ?: Rotation3f(0.0f, 0.0f, 0.0f)
 
@@ -67,7 +67,7 @@ object DummySpawnLogic {
 
         val (maxSuffix, _) = DummyPlayerService.getHighestDummySuffixAndName(name)
 
-        val mySkinComponent = world.entityStore.store.getComponent(refStore, PlayerSkinComponent.getComponentType())
+        val mySkinComponent = store.getComponent(refStore, PlayerSkinComponent.getComponentType())
         val fallbackSkin = mySkinComponent?.playerSkin!!
 
         playerRef.sendMessage(Message.raw("Fetching skin for '$name'..."))
