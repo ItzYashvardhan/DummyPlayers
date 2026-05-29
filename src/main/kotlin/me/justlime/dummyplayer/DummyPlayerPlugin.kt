@@ -4,9 +4,11 @@ import com.hypixel.hytale.component.ComponentType
 import com.hypixel.hytale.server.core.plugin.JavaPlugin
 import com.hypixel.hytale.server.core.plugin.JavaPluginInit
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore
+import com.hypixel.hytale.server.core.util.Config
 import me.justlime.dummyplayer.commands.CommandManager
 import me.justlime.dummyplayer.component.DummyPlayerComponent
 import me.justlime.dummyplayer.component.DummyRespawnTimerComponent
+import me.justlime.dummyplayer.configuration.DummyPlayerConfig
 import me.justlime.dummyplayer.listener.ListenerManager
 import me.justlime.dummyplayer.service.DummyPlayerService
 import me.justlime.dummyplayer.system.DummyDeathSystem
@@ -16,11 +18,11 @@ import org.bstats.hytale.Metrics
 
 class DummyPlayerPlugin(init: JavaPluginInit) : JavaPlugin(init) {
     companion object {
-        private lateinit var instance: DummyPlayerPlugin
-
+        lateinit var instance: DummyPlayerPlugin
         fun get(): DummyPlayerPlugin {
             return instance
         }
+
     }
 
     lateinit var dummyPlayerComponentType: ComponentType<EntityStore, DummyPlayerComponent>
@@ -29,6 +31,8 @@ class DummyPlayerPlugin(init: JavaPluginInit) : JavaPlugin(init) {
     lateinit var dummyRespawnTimerComponentType: ComponentType<EntityStore, DummyRespawnTimerComponent>
         private set
 
+    val config: Config<DummyPlayerConfig?> = this.withConfig("DummyPlayerConfig", DummyPlayerConfig.CODEC)
+
     init {
         instance = this
         logger.atInfo().log("Hello from " + this.name + " version " + this.manifest.version.toString())
@@ -36,6 +40,7 @@ class DummyPlayerPlugin(init: JavaPluginInit) : JavaPlugin(init) {
 
     override fun setup() {
         super.setup()
+        config;
         registerComponent()
         CommandManager.registerCommands(this)
         val listener = ListenerManager(this)

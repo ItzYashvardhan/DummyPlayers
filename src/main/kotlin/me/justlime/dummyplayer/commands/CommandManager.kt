@@ -6,7 +6,7 @@ object CommandManager {
 
     fun registerCommands(plugin: DummyPlayerPlugin) {
         val registry = plugin.commandRegistry
-        val dummyCommand = DummyCommand()
+        val dummyCommand = DummyCommand(plugin)
         registry.registerCommand(dummyCommand)
     }
 }

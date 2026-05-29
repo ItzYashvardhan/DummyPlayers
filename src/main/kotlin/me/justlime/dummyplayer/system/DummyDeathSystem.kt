@@ -9,6 +9,7 @@ import com.hypixel.hytale.server.core.modules.entity.damage.DeathSystems
 import com.hypixel.hytale.server.core.modules.entity.damage.DeferredCorpseRemoval
 import com.hypixel.hytale.server.core.universe.PlayerRef
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore
+import me.justlime.dummyplayer.DummyPlayerPlugin
 import me.justlime.dummyplayer.component.DummyPlayerComponent
 import me.justlime.dummyplayer.component.DummyRespawnTimerComponent
 
@@ -31,7 +32,7 @@ class DummyDeathSystem : DeathSystems.OnDeathSystem() {
     ) {
         commandBuffer.removeComponent(ref, DeferredCorpseRemoval.getComponentType())
         val comp = DummyRespawnTimerComponent()
-        comp.timeRemaining = 3.0f
+        comp.timeRemaining = DummyPlayerPlugin.instance.config.get()?.respawnTimerValue ?: 3.0f
         commandBuffer.addComponent(ref, DummyRespawnTimerComponent.getComponentType(), comp)
     }
 }

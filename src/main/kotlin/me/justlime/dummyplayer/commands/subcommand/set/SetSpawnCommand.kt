@@ -1,4 +1,4 @@
-package me.justlime.dummyplayer.commands.subcommand
+package me.justlime.dummyplayer.commands.subcommand.set
 
 import com.hypixel.hytale.component.Ref
 import com.hypixel.hytale.component.Store
@@ -19,7 +19,7 @@ import com.hypixel.hytale.server.core.universe.world.storage.EntityStore
 import me.justlime.dummyplayer.service.DummyPlayerService
 import org.joml.Vector3d
 
-class SetSpawnCommand : AbstractPlayerCommand("setspawn", "Set Dummy Spawnpoint") {
+class SetSpawnCommand : AbstractPlayerCommand("spawn", "Set Dummy Spawnpoint") {
     var nameArgument: RequiredArg<String> = withRequiredArg("name", "Provide Player/Base Name", ArgTypes.STRING)
     private val xArg: OptionalArg<Coord> = withOptionalArg("x", "X coordinate", ArgTypes.RELATIVE_DOUBLE_COORD)
     private val yArg: OptionalArg<Coord> = withOptionalArg("y", "Y coordinate", ArgTypes.RELATIVE_DOUBLE_COORD)
@@ -32,7 +32,7 @@ class SetSpawnCommand : AbstractPlayerCommand("setspawn", "Set Dummy Spawnpoint"
     override fun canGeneratePermission(): Boolean = false
 
     init {
-        requirePermission(HytalePermissions.fromCommand("dummy.follow"))
+        requirePermission(HytalePermissions.fromCommand("dummy.set.spawn"))
     }
 
     override fun execute(

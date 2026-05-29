@@ -10,6 +10,7 @@ import com.hypixel.hytale.server.core.Message
 import com.hypixel.hytale.server.core.universe.PlayerRef
 import com.hypixel.hytale.server.core.universe.Universe
 import me.justlime.dummyplayer.listener.DummyChatListener
+import me.justlime.dummyplayer.service.DummyControllerService
 import me.justlime.dummyplayer.service.DummyPlayerService
 import me.justlime.dummyplayer.service.DummySelectorService
 import java.util.*
@@ -89,7 +90,7 @@ object UIManager {
         }
 
         // Pov Button - Activating
-        pageBuilder.addEventListener("pov-btn", CustomUIEventBindingType.Activating) { _, ctx ->
+        pageBuilder.addEventListener("spectate-btn", CustomUIEventBindingType.Activating) { _, ctx ->
             val currentDummy = DummySelectorService.getSelectedDummy(playerUuid)
             if (currentDummy == null) {
                 playerRef.sendMessage(Message.raw("You must select a dummy"))
