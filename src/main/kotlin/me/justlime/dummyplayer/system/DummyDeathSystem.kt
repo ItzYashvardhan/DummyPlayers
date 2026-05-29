@@ -33,6 +33,6 @@ class DummyDeathSystem : DeathSystems.OnDeathSystem() {
         commandBuffer.removeComponent(ref, DeferredCorpseRemoval.getComponentType())
         val comp = DummyRespawnTimerComponent()
         comp.timeRemaining = DummyPlayerPlugin.instance.config.get()?.respawnTimerValue ?: 3.0f
-        commandBuffer.addComponent(ref, DummyRespawnTimerComponent.getComponentType(), comp)
+        commandBuffer.putComponent(ref, DummyRespawnTimerComponent.getComponentType(), comp)
     }
 }

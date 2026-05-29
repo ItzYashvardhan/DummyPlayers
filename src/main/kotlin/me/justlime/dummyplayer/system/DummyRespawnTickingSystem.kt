@@ -5,9 +5,7 @@ import com.hypixel.hytale.component.CommandBuffer
 import com.hypixel.hytale.component.Store
 import com.hypixel.hytale.component.query.Query
 import com.hypixel.hytale.component.system.tick.EntityTickingSystem
-import com.hypixel.hytale.server.core.Message
 import com.hypixel.hytale.server.core.modules.entity.damage.DeathComponent
-import com.hypixel.hytale.server.core.universe.Universe
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore
 import me.justlime.dummyplayer.component.DummyPlayerComponent
 import me.justlime.dummyplayer.component.DummyRespawnTimerComponent
@@ -17,7 +15,6 @@ class DummyRespawnTickingSystem : EntityTickingSystem<EntityStore>() {
     // Only tick entities that are Dummies, are Dead, and have our Timer
     private val query: Query<EntityStore> = Query.and(
         DummyPlayerComponent.getComponentType(),
-        DeathComponent.getComponentType(),
         DummyRespawnTimerComponent.getComponentType()
     )
 
@@ -30,6 +27,12 @@ class DummyRespawnTickingSystem : EntityTickingSystem<EntityStore>() {
         store: Store<EntityStore>,
         commandBuffer: CommandBuffer<EntityStore>
     ) {
+        val ref = chunk.getReferenceTo(index)
+        val isDead = store.getComponent(ref, DeathComponent.getComponentType()) != null
+        if (!isDead) {
+            commandBuffer.removeComponent(ref, DummyRespawnTimerComponent.getComponentType())
+            return
+        }
         val timerComponent = chunk.getComponent(index, DummyRespawnTimerComponent.getComponentType())
         timerComponent?.timeRemaining -= dt
         timerComponent?.timeRemaining?.let {
