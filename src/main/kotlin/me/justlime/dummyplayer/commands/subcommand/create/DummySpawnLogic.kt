@@ -1,6 +1,7 @@
 package me.justlime.dummyplayer.commands.subcommand.create
 
 import com.hypixel.hytale.component.Ref
+import com.hypixel.hytale.component.Store
 import com.hypixel.hytale.math.vector.Rotation3f
 import com.hypixel.hytale.server.core.Message
 import com.hypixel.hytale.server.core.command.system.arguments.types.Coord
@@ -22,7 +23,8 @@ object DummySpawnLogic {
     fun executeSpawn(
         playerRef: PlayerRef,
         world: World,
-        refStore: Ref<EntityStore?>,
+        store: Store<EntityStore>,
+        ref: Ref<EntityStore>,
         name: String,
         ping: Long,
         amount: Int = 1,
@@ -34,16 +36,15 @@ object DummySpawnLogic {
         zCoord: Coord? = null,
         yawRot: RelativeFloat? = null,
         pitchRot: RelativeFloat? = null,
-        rollRot: RelativeFloat? = null
+        rollRot: RelativeFloat? = null,
     ) {
         var safeAmount = amount
         if (safeAmount > 100) {
             playerRef.sendMessage(Message.raw("Limiting spawn to 100 dummies for performance."))
             safeAmount = 100
         }
-        val store = world.entityStore.store
 
-        val executorTransform = store.getComponent(refStore, TransformComponent.getComponentType())?.clone()
+        val executorTransform = store.getComponent(ref, TransformComponent.getComponentType())?.clone()
         val basePos = executorTransform?.position ?: Vector3d(0.0, 0.0, 0.0)
         val baseRot = executorTransform?.rotation ?: Rotation3f(0.0f, 0.0f, 0.0f)
 
@@ -67,8 +68,9 @@ object DummySpawnLogic {
 
         val (maxSuffix, _) = DummyPlayerService.getHighestDummySuffixAndName(name)
 
-        val mySkinComponent = store.getComponent(refStore, PlayerSkinComponent.getComponentType())
-        val fallbackSkin = mySkinComponent?.playerSkin!!
+        val mySkinComponent = store.getComponent(ref, PlayerSkinComponent.getComponentType())
+        val executorSkin = mySkinComponent?.playerSkin
+        val fallbackSkin = Utilities.ensureValidSkin(executorSkin)
 
         playerRef.sendMessage(Message.raw("Fetching skin for '$name'..."))
 
@@ -76,7 +78,12 @@ object DummySpawnLogic {
             val finalSkin = foundSkin ?: fallbackSkin
 
             if (foundSkin == null) {
-                playerRef.sendMessage(Message.raw("Could not find skin for '$name'. Using yours as fallback."))
+                val fallbackMsg = if (executorSkin != null) {
+                    "Could not find skin for '$name'. Using yours as fallback."
+                } else {
+                    "Could not find skin for '$name'. Using default skin as fallback."
+                }
+                playerRef.sendMessage(Message.raw(fallbackMsg))
             }
 
             val columns = ceil(sqrt(safeAmount.toDouble())).toInt()
@@ -98,7 +105,7 @@ object DummySpawnLogic {
                 }
 
                 world.execute {
-                    DummyPlayerService.spawnDummy(world, dummyName, ping, spawnPos, rotation, finalSkin)
+                    DummyPlayerService.spawnDummy(world,store ,ref,dummyName, ping, spawnPos, rotation, finalSkin)
                         .thenAccept { result ->
                             when (result) {
                                 is DummyValidationResult.Success -> {

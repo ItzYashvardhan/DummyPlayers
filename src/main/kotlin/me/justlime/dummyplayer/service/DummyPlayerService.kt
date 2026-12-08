@@ -48,11 +48,13 @@ import me.justlime.dummyplayer.component.DummyPlayerComponent
 import me.justlime.dummyplayer.listener.DummyPlayerEvent
 import me.justlime.dummyplayer.model.enums.DummyValidationResult
 import me.justlime.dummyplayer.network.DummyPacketHandler
+import me.justlime.dummyplayer.utilities.Utilities
 import org.joml.Vector3d
 import org.joml.Vector3i
 import java.util.*
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
+
 
 object DummyPlayerService {
 
@@ -65,6 +67,8 @@ object DummyPlayerService {
     // ===========================================================================================
     fun spawnDummy(
         world: World,
+        store: Store<EntityStore>,
+        ref: Ref<EntityStore>,
         username: String,
         ping: Long,
         position: Vector3d,
@@ -103,6 +107,7 @@ object DummyPlayerService {
         val spawnPos = Vector3d(position.x, position.y + 1.0, position.z)
         val spawnTransform = Transform(spawnPos, spawnRot)
         val dummyRef = PlayerRef(holder, uuid, username, "en_US", dummyHandler, chunkTracker)
+        println("Setting up Components")
         setupHolderComponents(
             holder,
             dummyRef,
@@ -118,6 +123,7 @@ object DummyPlayerService {
 
         // Add to World
 //        modifyUniversePlayersMap { it[uuid] = dummyRef }
+        println("Adding Dummy Player to world")
         val result: CompletableFuture<DummyValidationResult> =
             world.addPlayer(dummyRef, spawnTransform)?.thenApply { ref ->
                 if (ref != null && ref.isValid) {
@@ -127,6 +133,7 @@ object DummyPlayerService {
                     DummyValidationResult.Success(dummyRef, dummyRef)
                 } else DummyValidationResult.Failure("Invalid dummy reference")
             } ?: CompletableFuture.completedFuture(DummyValidationResult.Failure("Failed to add dummy to the world"))
+        println("Connecting dummy Player to world")
         DummyPlayerEvent.connect(holder, dummyRef, world)
         return result
     }
@@ -136,6 +143,7 @@ object DummyPlayerService {
         store: Store<EntityStore>,
         worldName: String,
         customPos: Vector3d,
+        customRotation: Rotation3f,
         spawnName: String = "Dummy Spawn"
     ) {
         val playerComponent = store.getComponent(playerReference, Player.getComponentType()) as? Player ?: return
@@ -145,7 +153,7 @@ object DummyPlayerService {
             customPos.y.toInt(),
             customPos.z.toInt()
         )
-        val dummyCustomSpawn = PlayerRespawnPointData(blockPos,customPos,spawnName)
+        val dummyCustomSpawn = PlayerRespawnPointData(blockPos, customPos, spawnName)
         worldData.setRespawnPoints(arrayOf(dummyCustomSpawn))
     }
 
@@ -161,10 +169,11 @@ object DummyPlayerService {
         val entity = dummyRef.reference ?: return false
         if (!entity.isValid) return false
         val store = entity.store
-        val skinComponent = PlayerSkinComponent(newSkin)
+        val safeSkin = Utilities.ensureValidSkin(newSkin)
+        val skinComponent = PlayerSkinComponent(safeSkin)
         store.putComponent(entity, PlayerSkinComponent.getComponentType(), skinComponent)
 
-        val newModel = CosmeticsModule.get().createModel(newSkin)
+        val newModel = CosmeticsModule.get().createModel(safeSkin)
         if (newModel != null) {
             val modelComponent = ModelComponent(newModel)
             store.putComponent(entity, ModelComponent.getComponentType(), modelComponent)
@@ -177,12 +186,15 @@ object DummyPlayerService {
     // ===========================================================================================
     fun deleteDummy(username: String): Boolean {
         val uuid = getDummyUUID(username)
+        DummyUIProxyService.unbindDummy(uuid)
         val dummyRef = dummies.remove(uuid) ?: return false
         holders.remove(uuid)
         val entity = dummyRef.reference
         if (entity != null && entity.isValid) {
             val world = entity.store.externalData.world
             tabListRemovePlayer(world, uuid)
+        } else {
+            tabListRemovePlayer(null, uuid)
         }
         try {
             dummyRef.packetHandler.channel.closeConnection()
@@ -198,19 +210,41 @@ object DummyPlayerService {
     fun getDummy(uuid: UUID): PlayerRef? = dummies[uuid]
 
     fun getDummyUUID(username: String): UUID {
-        return UUID.nameUUIDFromBytes("Dummy:$username".toByteArray(Charsets.UTF_8))
+        val normalized = username.trim().lowercase(Locale.ROOT)
+        return UUID.nameUUIDFromBytes("Dummy:$normalized".toByteArray(Charsets.UTF_8))
     }
 
     fun getDummyNames(): List<String> {
         return dummies.values.map { it.username }
     }
 
+    fun getAllDummies(): Collection<PlayerRef> {
+        return dummies.values
+    }
+
     fun setRole(dummyName: String, roleName: String) {
         val ref = getDummy(dummyName)?.reference ?: return
         val store = ref.store
-        val npc = store.getComponent(ref, NPCEntity.getComponentType()!!) ?: return
+        val entityComponent = NPCEntity.getComponentType()
+        if (entityComponent == null) {
+            Message.raw("Unable to change role because entity component is null")
+            return
+        }
+
+        val npc = store.getComponent(ref, entityComponent)
+        if (npc == null) {
+            Message.raw("Unable to change role because entity component is not registered")
+            return
+        }
+
+        val npcRole = npc.role
+        if (npcRole == null) {
+            Message.raw("Unable to change role because npc role is not found")
+            return
+        }
+
         val roleIndex = NPCPlugin.get().getIndex(roleName)
-        RoleChangeSystem.requestRoleChange(ref, npc.role!!, roleIndex, true, store)
+        RoleChangeSystem.requestRoleChange(ref, npcRole, roleIndex, true, store)
     }
 
     fun getHighestDummySuffixAndName(baseName: String): Pair<Int, String> {
@@ -238,11 +272,20 @@ object DummyPlayerService {
         position: Vector3d? = null,
         rotation: Rotation3fc? = null,
         world: World? = null
-    ): NPCEntity {
+    ): NPCEntity? {
         val npcEntity = NPCEntity()
         val roleName = "Dummy_Player"
+
         npcEntity.roleName = roleName
         npcEntity.roleIndex = NPCPlugin.get().getIndex(roleName)
+
+        if (npcEntity.roleIndex < 0) {
+            println("[DummyPlayer] ERROR: Role '$roleName' is missing or failed to load. Check JSON syntax.")
+            return null
+        }
+
+        // Register on the holder BEFORE buildRole so MotionControllerBase can find it
+        holder.putComponent(NPCEntity.getComponentType()!!, npcEntity)
 
         if (world != null) {
             val worldTime = world.entityStore.store.getResource(WorldTimeResource.getResourceType())
@@ -272,7 +315,7 @@ object DummyPlayerService {
             roleStats
         )
 
-        val role = NPCPlugin.buildRole(roleBuilder, builderInfo, builderSupport, roleIndex)
+        val role = NPCPlugin.buildRole(holder, roleBuilder, builderInfo, builderSupport, roleIndex)
         npcEntity.role = role
         if (world != null) {
             role.spawned(holder, npcEntity, world.entityStore.store)
@@ -293,7 +336,7 @@ object DummyPlayerService {
         world: World
     ) {
         // Core Reference & Tracking
-        chunkTracker.setDefaultMaxChunksPerSecond(dummyRef)
+        chunkTracker.setDefaultMaxSectionsPerSecond(dummyRef)
         holder.putComponent(PlayerRef.getComponentType(), dummyRef)
         holder.putComponent(ChunkTracker.getComponentType(), chunkTracker)
         holder.putComponent(UUIDComponent.getComponentType(), UUIDComponent(uuid))
@@ -304,51 +347,90 @@ object DummyPlayerService {
         holder.ensureComponent(MovementAudioComponent.getComponentType())
 
         // Player Identity
+        holder.addComponent(HeadRotation.getComponentType(), HeadRotation(spawnRot))
         val playerComponent = holder.ensureAndGetComponent(Player.getComponentType())
         playerComponent.init(uuid, dummyRef)
-        playerComponent.playerConfigData.cleanup(Universe.get()) // Clean up config like the server does
+        playerComponent.playerConfigData.cleanup(Universe.get())
+
+//        if (playerComponent.inventory == null) {
+//            // Look up how Hytale initializes inventories. It usually looks something like this:
+//            // playerComponent.inventory = PlayerInventory()
+//        }
 
         // Set View Radius
         val viewRadiusChunks = 4
         playerComponent.clientViewRadius = viewRadiusChunks * 32
 
         // Visuals (Skin, Model, Name)
-        holder.putComponent(PlayerSkinComponent.getComponentType(), PlayerSkinComponent(skin))
-        holder.putComponent(ModelComponent.getComponentType(), ModelComponent(CosmeticsModule.get().createModel(skin)))
+        val safeSkin = Utilities.ensureValidSkin(skin)
+        val dummyModel = CosmeticsModule.get().createModel(safeSkin)
+            ?: CosmeticsModule.get().createRandomModel(Random())
+        holder.putComponent(PlayerSkinComponent.getComponentType(), PlayerSkinComponent(safeSkin))
+        if (dummyModel != null) {
+            holder.putComponent(ModelComponent.getComponentType(), ModelComponent(dummyModel))
+            dummyModel.boundingBox?.let { holder.addComponent(BoundingBox.getComponentType(), BoundingBox(it)) }
+        }
         holder.putComponent(Nameplate.getComponentType(), Nameplate(username))
         holder.putComponent(DisplayNameComponent.getComponentType(), DisplayNameComponent(Message.raw(username)))
         holder.putComponent(PersistentDisplayName.getComponentType(), PersistentDisplayName(Message.raw(username)))
-
+//        holder.putComponent(Entit)
         // NPC Specifics
         holder.addComponent(DummyPlayerComponent.getComponentType(), DummyPlayerComponent())
         val npcEntity = createNPCEntity(holder, spawnPos, spawnRot, world)
-        holder.addComponent(NPCEntity.getComponentType()!!, npcEntity)
-        holder.addComponent(
-            InteractionModule.get().interactionManagerComponent,
-            InteractionManager(null, NPCInteractionSimulationHandler())
-        )
+        if (npcEntity == null) {
+            println("[DummyPlayer] WARNING: Spawning dummy without NPC AI components because role failed to load.")
+        }
+
 
         // Network / Viewer
         dummyHandler.playerRef = dummyRef
         val entityViewer = EntityTrackerSystems.EntityViewer(playerComponent.viewRadius * 32, dummyHandler)
         holder.addComponent(EntityTrackerSystems.EntityViewer.getComponentType(), entityViewer)
+        holder.addComponent(
+            InteractionModule.get().interactionManagerComponent,
+            InteractionManager(null, NPCInteractionSimulationHandler())
+        )
     }
 
-    // Sends packet to update Tab List
+    // Sends packet to update Tab List & Map Player List
+    private fun createListEntry(uuid: UUID, name: String, worldUuid: UUID?): ServerPlayerListPlayer {
+        return ServerPlayerListPlayer(uuid, name, worldUuid, 0, false, null)
+    }
+
     private fun tabListAddPlayer(world: World, uuid: UUID, name: String) {
-        val listPlayer = ServerPlayerListPlayer(uuid, name, world.worldConfig.uuid, 0)
-        val addPacket = AddToServerPlayerList(arrayOf(listPlayer))
-        world.playerRefs.forEach { p ->
-            p.packetHandler.writeNoCache(addPacket)
+        val addPacket = AddToServerPlayerList(arrayOf(createListEntry(uuid, name, world.worldConfig.uuid)))
+        Universe.get().players.forEach { p ->
+            if (p.packetHandler !is DummyPacketHandler && !p.hiddenPlayersManager.isPlayerHidden(uuid)) {
+                p.packetHandler.writeNoCache(addPacket)
+            }
         }
     }
 
-    private fun tabListRemovePlayer(world: World, uuid: UUID) {
+    private fun tabListRemovePlayer(world: World?, uuid: UUID) {
         val removePacket = RemoveFromServerPlayerList(arrayOf(uuid))
-        world.playerRefs.forEach { p ->
+        Universe.get().players.forEach { p ->
             if (p.packetHandler !is DummyPacketHandler) {
                 p.packetHandler.writeNoCache(removePacket)
             }
+        }
+    }
+
+    /**
+     * Re-sends all active dummy entries to a newly connected/ready player so dummies appear
+     * in both the Tab List and the World Map player list after rejoining.
+     */
+    fun syncTabListForPlayer(viewerRef: PlayerRef) {
+        if (viewerRef.packetHandler is DummyPacketHandler) return
+        val entries = dummies.values
+            .filter { it.isValid && !viewerRef.hiddenPlayersManager.isPlayerHidden(it.uuid) }
+            .map { dummy ->
+                val worldUuid = dummy.worldUuid ?: dummy.reference?.store?.externalData?.world?.worldConfig?.uuid
+                createListEntry(dummy.uuid, dummy.username, worldUuid)
+            }
+            .toTypedArray()
+
+        if (entries.isNotEmpty()) {
+            viewerRef.packetHandler.writeNoCache(AddToServerPlayerList(entries))
         }
     }
 

@@ -1,4 +1,4 @@
-package me.justlime.dummyplayer.commands.subcommand
+package me.justlime.dummyplayer.commands.subcommand.chat
 
 import com.hypixel.hytale.component.Ref
 import com.hypixel.hytale.component.Store
@@ -13,18 +13,22 @@ import com.hypixel.hytale.server.core.permissions.HytalePermissions
 import com.hypixel.hytale.server.core.universe.PlayerRef
 import com.hypixel.hytale.server.core.universe.world.World
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore
-import me.justlime.dummyplayer.service.DummyPlayerService
+import me.justlime.dummyplayer.DummyPermission
+import me.justlime.dummyplayer.commands.dummyArgumentType
+import me.justlime.dummyplayer.service.DummyUIProxyService
 
-class ChatDummyCommand : AbstractPlayerCommand("chat", "Delete a dummy player") {
+class ChatDummyCommand : AbstractPlayerCommand("chat", "Send a chat message or command as a dummy player") {
 
-    var nameArgument: RequiredArg<String> = withRequiredArg("name", "Provide Player Name", ArgTypes.STRING)
-    var chatArgument: RequiredArg<String> = withRequiredArg("message", "Message to send", ArgTypes.STRING)
+    var nameArgument: RequiredArg<PlayerRef> = withRequiredArg(
+        "name",
+        "Provide Dummy Name",
+        dummyArgumentType()
+    )
+    var chatArgument: RequiredArg<String> = withRequiredArg("message", "Message to send", ArgTypes.GREEDY_STRING)
 
     init {
-        requirePermission(HytalePermissions.fromCommand("dummy.chat"))
+        requirePermission(DummyPermission.CHAT)
     }
-
-    override fun canGeneratePermission(): Boolean = false
 
     override fun execute(
         context: CommandContext,
@@ -33,12 +37,12 @@ class ChatDummyCommand : AbstractPlayerCommand("chat", "Delete a dummy player") 
         playerRef: PlayerRef,
         world: World
     ) {
-        val name = nameArgument.get(context)
-        val dummyRef = DummyPlayerService.getDummy(name)
+        val dummyRef = nameArgument.get(context)
         if (dummyRef == null) {
-            context.sendMessage(Message.raw("Could not find dummy player: $name"))
+            context.sendMessage(Message.raw("Could not find dummy player."))
             return
         }
+        val name = dummyRef.username
         val message = chatArgument.get(context)
         if (message == null) {
             context.sendMessage(Message.raw("Please provide a message to send."))
@@ -46,7 +50,13 @@ class ChatDummyCommand : AbstractPlayerCommand("chat", "Delete a dummy player") 
         }
 
         if (message.startsWith("/")) {
-            HytaleServer.get().commandManager.handleCommand(dummyRef, message.removePrefix("/"))
+            val command = message.removePrefix("/")
+            val targetWorld = dummyRef.reference?.store?.externalData?.world ?: world
+            targetWorld.execute {
+                if (!playerRef.isValid || !dummyRef.isValid) return@execute
+                DummyUIProxyService.bindCommandViewer(dummyRef, playerRef)
+                HytaleServer.get().commandManager.handleCommand(dummyRef, command)
+            }
         } else {
             dummyRef.packetHandler.handle(ChatMessage(message))
         }

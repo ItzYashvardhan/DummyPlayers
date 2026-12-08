@@ -6,6 +6,7 @@ import com.hypixel.hytale.server.core.command.system.CommandContext
 import com.hypixel.hytale.server.core.command.system.arguments.system.RequiredArg
 import com.hypixel.hytale.server.core.command.system.arguments.types.ArgTypes
 import com.hypixel.hytale.server.core.permissions.HytalePermissions
+import me.justlime.dummyplayer.DummyPermission
 import me.justlime.dummyplayer.DummyPlayerPlugin
 import java.util.concurrent.CompletableFuture
 
@@ -13,7 +14,7 @@ class SetRespawnTimerCommand(private val plugin: DummyPlayerPlugin) : AbstractCo
     private val timerArgument: RequiredArg<Float> = withRequiredArg("timer", "Respawn timer in seconds", ArgTypes.FLOAT)
 
     init {
-        requirePermission(HytalePermissions.fromCommand("dummy.set.timer"))
+        requirePermission(DummyPermission.SET)
     }
 
     override fun execute(context: CommandContext): CompletableFuture<Void?>? {

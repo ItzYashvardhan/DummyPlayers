@@ -45,7 +45,12 @@ class DummyChannelConnection : ChannelConnection {
     override fun closeConnection() {}
     override fun closeApplicationConnection() {}
     override fun closeApplicationConnection(code: QuicApplicationErrorCode) {}
-    override fun closeApplicationConnection(code: QuicApplicationErrorCode, reason: String) {}
+    override fun closeApplicationConnection(
+        p0: QuicApplicationErrorCode,
+        p1: FormattedMessage
+    ) {
+
+    }
 
     // ==========================================
     // Threading & Execution
@@ -62,6 +67,10 @@ class DummyChannelConnection : ChannelConnection {
     override fun updateTimeoutContext(s1: String, s2: String) {}
     override fun updateTimeoutContext(s: String) {}
     override fun setPacketTimeout(duration: Duration) {}
+    override fun clearPacketTimeout() {
+        TODO("Not yet implemented")
+    }
+
     override fun setStageTimeout(
         s: String,
         duration: Duration,

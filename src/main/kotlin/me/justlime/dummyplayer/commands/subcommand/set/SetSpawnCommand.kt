@@ -12,15 +12,18 @@ import com.hypixel.hytale.server.core.command.system.arguments.types.Coord
 import com.hypixel.hytale.server.core.command.system.arguments.types.RelativeFloat
 import com.hypixel.hytale.server.core.command.system.basecommands.AbstractPlayerCommand
 import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent
-import com.hypixel.hytale.server.core.permissions.HytalePermissions
 import com.hypixel.hytale.server.core.universe.PlayerRef
 import com.hypixel.hytale.server.core.universe.world.World
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore
+import me.justlime.dummyplayer.DummyPermission
+import me.justlime.dummyplayer.commands.dummyArgumentType
 import me.justlime.dummyplayer.service.DummyPlayerService
 import org.joml.Vector3d
 
 class SetSpawnCommand : AbstractPlayerCommand("spawn", "Set Dummy Spawnpoint") {
-    var nameArgument: RequiredArg<String> = withRequiredArg("name", "Provide Player/Base Name", ArgTypes.STRING)
+
+    var nameArgument: RequiredArg<PlayerRef> = withRequiredArg("name", "Provide Dummy Name", dummyArgumentType())
+
     private val xArg: OptionalArg<Coord> = withOptionalArg("x", "X coordinate", ArgTypes.RELATIVE_DOUBLE_COORD)
     private val yArg: OptionalArg<Coord> = withOptionalArg("y", "Y coordinate", ArgTypes.RELATIVE_DOUBLE_COORD)
     private val zArg: OptionalArg<Coord> = withOptionalArg("z", "Z coordinate", ArgTypes.RELATIVE_DOUBLE_COORD)
@@ -29,10 +32,8 @@ class SetSpawnCommand : AbstractPlayerCommand("spawn", "Set Dummy Spawnpoint") {
         withOptionalArg("pitch", "Pitch rotation", ArgTypes.RELATIVE_FLOAT)
     private val rollArg: OptionalArg<RelativeFloat> = withOptionalArg("roll", "Roll rotation", ArgTypes.RELATIVE_FLOAT)
 
-    override fun canGeneratePermission(): Boolean = false
-
     init {
-        requirePermission(HytalePermissions.fromCommand("dummy.set.spawn"))
+        requirePermission(DummyPermission.SET)
     }
 
     override fun execute(
@@ -42,18 +43,21 @@ class SetSpawnCommand : AbstractPlayerCommand("spawn", "Set Dummy Spawnpoint") {
         playerRef: PlayerRef,
         world: World
     ) {
-        val name = nameArgument.get(context)
+        val dummyPlayerRef = nameArgument.get(context)
         val worldStore = world.entityStore.store
 
-        val dummyPlayerRef = DummyPlayerService.getDummy(name)
         if (dummyPlayerRef == null) {
-            context.sendMessage(Message.raw("Could not find a dummy named '$name'."))
+            context.sendMessage(Message.raw("Could not find a dummy named '$dummyPlayerRef'."))
             return
         }
 
         val dummyEntityRef = dummyPlayerRef.reference
+        if (dummyPlayerRef.username !in DummyPlayerService.getDummyNames()) {
+            context.sendMessage(Message.raw("'$dummyPlayerRef' is not a Dummy Player."))
+        }
+
         if (dummyEntityRef == null || !dummyEntityRef.isValid) {
-            context.sendMessage(Message.raw("Dummy '$name' is not in a valid state."))
+            context.sendMessage(Message.raw("Dummy '$dummyPlayerRef' is not in a valid state."))
             return
         }
 
@@ -76,8 +80,9 @@ class SetSpawnCommand : AbstractPlayerCommand("spawn", "Set Dummy Spawnpoint") {
         val roll = rollArg.get(context)?.resolve(baseRot.z) ?: baseRot.z
 
         val pos = Vector3d(x, y, z)
+        val rot = Rotation3f(pitch, yaw, roll)
 
-        DummyPlayerService.setPlayerCustomSpawn(dummyEntityRef, worldStore, world.name, pos, "${name}_spawn")
-        context.sendMessage(Message.raw("Spawn point updated for $name"))
+        DummyPlayerService.setPlayerCustomSpawn(dummyEntityRef, worldStore, world.name, pos,rot, "${dummyPlayerRef}_spawn")
+        context.sendMessage(Message.raw("Spawn point updated for $dummyPlayerRef"))
     }
 }

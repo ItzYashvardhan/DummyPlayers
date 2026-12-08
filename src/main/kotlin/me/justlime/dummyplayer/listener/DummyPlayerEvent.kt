@@ -3,11 +3,9 @@ package me.justlime.dummyplayer.listener
 import com.hypixel.hytale.component.Holder
 import com.hypixel.hytale.server.core.HytaleServer
 import com.hypixel.hytale.server.core.auth.PlayerAuthentication
-import com.hypixel.hytale.server.core.event.events.player.PlayerConnectEvent
 import com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent
 import com.hypixel.hytale.server.core.event.events.player.PlayerSetupConnectEvent
 import com.hypixel.hytale.server.core.universe.PlayerRef
-import com.hypixel.hytale.server.core.universe.Universe
 import com.hypixel.hytale.server.core.universe.world.World
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore
 import me.justlime.dummyplayer.network.DummyPacketHandler
@@ -28,12 +26,13 @@ object DummyPlayerEvent {
 
 
     fun connect(holder: Holder<EntityStore>, playerRef: PlayerRef, intendedWorld: World): World {
-        val event = HytaleServer.get().eventBus
-            .dispatchFor(PlayerConnectEvent::class.java)
-            .dispatch(
-                PlayerConnectEvent(holder, playerRef, intendedWorld)
-            ) as PlayerConnectEvent
-        return event.world ?: Universe.get().defaultWorld ?: intendedWorld
+//        val event = HytaleServer.get().eventBus
+//            .dispatchFor(PlayerConnectEvent::class.java)
+//            .dispatch(
+//                PlayerConnectEvent(holder, playerRef, intendedWorld)
+//            ) as PlayerConnectEvent
+//        return event.world ?: Universe.get().defaultWorld ?: intendedWorld
+        return intendedWorld
     }
 
 

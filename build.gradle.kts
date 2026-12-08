@@ -33,7 +33,6 @@ repositories {
 dependencies {
     implementation(libs.kotlin.stdlib)
     compileOnly(files("$hytaleServerRoot/Server/HytaleServer.jar"))
-    implementation(files("libs/HyUI-0.9.0.jar"))
     implementation(libs.annotations)
     compileOnly(libs.gson)
     implementation(libs.bstats)
@@ -83,7 +82,6 @@ tasks {
             }
         }
     }
-
     shadowJar {
         archiveBaseName.set(rootProject.name)
         archiveClassifier.set("")
@@ -91,7 +89,6 @@ tasks {
         dependencies {
             exclude { it.moduleGroup != "org.bstats" }
         }
-        relocate("au.ellie.hyui", "me.justlime.dummyplayer.libs.hyui")
         relocate("org.bstats", "me.justlime.dummyplayer.libs.bstats")
         minimize()
     }
@@ -109,9 +106,6 @@ idea {
                         "--allow-op",
                         "--assets=$hytaleServerRoot\\Assets.zip",
                     )
-
-                    val modPath = sourceSets.main.get().java.srcDirs.first().parentFile.absolutePath
-                    args.add("--mods=$modPath")
 
                     programParameters = args.joinToString(" ")
                     workingDirectory = serverRunDir.absolutePath

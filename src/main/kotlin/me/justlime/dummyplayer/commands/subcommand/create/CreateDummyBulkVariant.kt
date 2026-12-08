@@ -7,10 +7,10 @@ import com.hypixel.hytale.server.core.command.system.arguments.system.OptionalAr
 import com.hypixel.hytale.server.core.command.system.arguments.system.RequiredArg
 import com.hypixel.hytale.server.core.command.system.arguments.types.ArgTypes
 import com.hypixel.hytale.server.core.command.system.basecommands.AbstractPlayerCommand
-import com.hypixel.hytale.server.core.permissions.HytalePermissions
 import com.hypixel.hytale.server.core.universe.PlayerRef
 import com.hypixel.hytale.server.core.universe.world.World
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore
+import me.justlime.dummyplayer.DummyPermission
 
 class CreateDummyBulkVariant : AbstractPlayerCommand( "Create multiple dummies") {
     private val nameArgument: RequiredArg<String> = withRequiredArg("name", "Provide Player Name", ArgTypes.STRING)
@@ -22,20 +22,21 @@ class CreateDummyBulkVariant : AbstractPlayerCommand( "Create multiple dummies")
     private val gapArgument: OptionalArg<Float> = withOptionalArg("gap", "Gap between dummies", ArgTypes.FLOAT)
 
     init {
-        requirePermission(HytalePermissions.fromCommand("dummy.create"))
+        requirePermission(DummyPermission.CREATE)
     }
     
-    override fun execute(context: CommandContext, store: Store<EntityStore?>, refStore: Ref<EntityStore?>, playerRef: PlayerRef, world: World) {
+    override fun execute(context: CommandContext, store: Store<EntityStore>, refStore: Ref<EntityStore>, playerRef: PlayerRef, world: World) {
         DummySpawnLogic.executeSpawn(
             playerRef = playerRef,
             world = world,
-            refStore = refStore,
+            store = store,
+            ref = refStore,
             name = nameArgument.get(context),
             ping = (pingArg.get(context) ?: 0).toLong(),
             amount = amountArgument.get(context),
             stack = stackArgument.get(context) ?: false,
             center = centerArgument.get(context) ?: false,
-            gap = gapArgument.get(context) ?: 2.0f
+            gap = gapArgument.get(context) ?: 2.0f,
         )
     }
 }

@@ -6,9 +6,9 @@ import com.hypixel.hytale.server.core.command.system.CommandContext
 import com.hypixel.hytale.server.core.permissions.HytalePermissions
 import com.hypixel.hytale.server.core.universe.Universe
 import me.justlime.dummyplayer.DummyPlayerPlugin
-import me.justlime.dummyplayer.commands.subcommand.ChatDummyCommand
-import me.justlime.dummyplayer.commands.subcommand.DeleteDummyCommand
-import me.justlime.dummyplayer.commands.subcommand.UpdateDummyCommand
+import me.justlime.dummyplayer.commands.subcommand.chat.ChatDummyCommand
+import me.justlime.dummyplayer.commands.subcommand.delete.DeleteDummyCommand
+import me.justlime.dummyplayer.commands.subcommand.set.SetSkinCommand
 import me.justlime.dummyplayer.commands.subcommand.create.CreateDummyCommand
 import me.justlime.dummyplayer.commands.subcommand.set.SetCommand
 import me.justlime.dummyplayer.ui.UIManager
@@ -21,7 +21,7 @@ class DummyCommand(plugin: DummyPlayerPlugin) : AbstractCommand("dummy", "Manage
         addSubCommand(CreateDummyCommand())
         addSubCommand(ChatDummyCommand())
         addSubCommand(DeleteDummyCommand())
-        addSubCommand(UpdateDummyCommand())
+        addSubCommand(SetSkinCommand())
         addSubCommand(SetCommand(plugin))
     }
 
@@ -44,6 +44,4 @@ class DummyCommand(plugin: DummyPlayerPlugin) : AbstractCommand("dummy", "Manage
 
         return null
     }
-
-    override fun canGeneratePermission(): Boolean = true
 }

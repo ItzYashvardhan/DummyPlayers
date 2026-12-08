@@ -9,10 +9,10 @@ import com.hypixel.hytale.server.core.command.system.arguments.types.ArgTypes
 import com.hypixel.hytale.server.core.command.system.arguments.types.Coord
 import com.hypixel.hytale.server.core.command.system.arguments.types.RelativeFloat
 import com.hypixel.hytale.server.core.command.system.basecommands.AbstractPlayerCommand
-import com.hypixel.hytale.server.core.permissions.HytalePermissions
 import com.hypixel.hytale.server.core.universe.PlayerRef
 import com.hypixel.hytale.server.core.universe.world.World
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore
+import me.justlime.dummyplayer.DummyPermission
 
 class CreateDummyLocationVariant : AbstractPlayerCommand("Create dummy at location") {
     private val nameArgument: RequiredArg<String> = withRequiredArg("name", "Provide Player Name", ArgTypes.STRING)
@@ -26,14 +26,15 @@ class CreateDummyLocationVariant : AbstractPlayerCommand("Create dummy at locati
     private val rollArg: OptionalArg<RelativeFloat> = withOptionalArg("roll", "Roll rotation", ArgTypes.RELATIVE_FLOAT)
 
     init {
-        requirePermission(HytalePermissions.fromCommand("dummy.create"))
+        requirePermission(DummyPermission.CREATE)
     }
 
-    override fun execute(context: CommandContext, store: Store<EntityStore?>, refStore: Ref<EntityStore?>, playerRef: PlayerRef, world: World) {
+    override fun execute(context: CommandContext, store: Store<EntityStore>, refStore: Ref<EntityStore>, playerRef: PlayerRef, world: World) {
         DummySpawnLogic.executeSpawn(
             playerRef = playerRef,
             world = world,
-            refStore = refStore,
+            store = store,
+            ref = refStore,
             name = nameArgument.get(context),
             ping = (pingArg.get(context) ?: 0).toLong(),
             xCoord = xArg.get(context),

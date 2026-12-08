@@ -1,4 +1,4 @@
-package me.justlime.dummyplayer.commands.subcommand
+package me.justlime.dummyplayer.commands.subcommand.clone
 
 import com.hypixel.hytale.component.Ref
 import com.hypixel.hytale.component.Store
@@ -11,11 +11,20 @@ import com.hypixel.hytale.server.core.modules.entity.player.PlayerSkinComponent
 import com.hypixel.hytale.server.core.universe.PlayerRef
 import com.hypixel.hytale.server.core.universe.world.World
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore
+import me.justlime.dummyplayer.DummyPermission
+import me.justlime.dummyplayer.commands.dummyArgumentType
 
 class CloneDummyCommand : AbstractPlayerCommand("clone", "Clone a dummy player") {
 
-    val targetArgs: OptionalArg<String> = withOptionalArg("name", "Provide Player Name", ArgTypes.STRING)
-    override fun canGeneratePermission(): Boolean = false
+    var targetArgs: OptionalArg<PlayerRef> = withOptionalArg(
+        "name",
+        "Provide Dummy Name",
+        dummyArgumentType()
+    )
+
+    init {
+        requirePermission(DummyPermission.CLONE)
+    }
 
     override fun execute(
         context: CommandContext,
@@ -25,7 +34,7 @@ class CloneDummyCommand : AbstractPlayerCommand("clone", "Clone a dummy player")
         world: World
     ) {
         val targetName = if (context.provided(targetArgs)) {
-            targetArgs.get(context)
+            targetArgs.get(context)?.username ?: playerRef.username
         } else {
             playerRef.username
         }

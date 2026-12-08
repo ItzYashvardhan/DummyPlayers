@@ -12,6 +12,7 @@ import com.hypixel.hytale.server.core.io.ProtocolVersion
 import com.hypixel.hytale.server.core.io.handlers.game.GamePacketHandler
 import com.hypixel.hytale.server.core.modules.time.WorldTimeResource
 import me.justlime.dummyplayer.listener.DummyChatListener
+import me.justlime.dummyplayer.service.DummyUIProxyService
 import java.time.Instant
 import java.util.concurrent.CompletableFuture
 
@@ -32,6 +33,10 @@ class DummyPacketHandler(
             val formattedMessage = packet.message ?: return
             val message = Message(formattedMessage)
             DummyChatListener.onPacketSend(dummyName, message)
+            return
+        }
+
+        if (DummyUIProxyService.handleDummyOutbound(this.playerRef, packet)) {
             return
         }
 
@@ -63,8 +68,9 @@ class DummyPacketHandler(
         write(packet)
     }
 
-    override fun writePacket(packet: ToClientPacket, cache: Boolean) {
+    override fun writePacket(packet: ToClientPacket, cache: Boolean): Boolean {
         write(packet)
+        return true
     }
 
     override fun setClientReadyForChunksFuture(future: CompletableFuture<Void>) {

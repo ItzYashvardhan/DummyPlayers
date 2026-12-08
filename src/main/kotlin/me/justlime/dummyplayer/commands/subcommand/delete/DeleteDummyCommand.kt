@@ -1,4 +1,4 @@
-package me.justlime.dummyplayer.commands.subcommand
+package me.justlime.dummyplayer.commands.subcommand.delete
 
 import com.hypixel.hytale.component.Ref
 import com.hypixel.hytale.component.Store
@@ -12,19 +12,23 @@ import com.hypixel.hytale.server.core.permissions.HytalePermissions
 import com.hypixel.hytale.server.core.universe.PlayerRef
 import com.hypixel.hytale.server.core.universe.world.World
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore
+import me.justlime.dummyplayer.DummyPermission
+import me.justlime.dummyplayer.commands.dummyArgumentType
 import me.justlime.dummyplayer.service.DummyPlayerService
 
 class DeleteDummyCommand : AbstractPlayerCommand("delete", "Delete a dummy player") {
 
-    var nameArgument: RequiredArg<String> = withRequiredArg("name", "Provide Player/Base Name", ArgTypes.STRING)
+    var nameArgument: RequiredArg<PlayerRef> = withRequiredArg(
+        "name",
+        "Provide Dummy Name",
+        dummyArgumentType()
+    )
     var bulkArgument: OptionalArg<Boolean> =
         withOptionalArg("bulk", "Delete all dummies matching base name", ArgTypes.BOOLEAN)
 
     init {
-        requirePermission(HytalePermissions.fromCommand("dummy.delete"))
+        requirePermission(DummyPermission.DELETE)
     }
-
-    override fun canGeneratePermission(): Boolean = false
 
     override fun execute(
         context: CommandContext,
@@ -33,7 +37,12 @@ class DeleteDummyCommand : AbstractPlayerCommand("delete", "Delete a dummy playe
         playerRef: PlayerRef,
         world: World
     ) {
-        val name = nameArgument.get(context)
+        val dummyPlayerRef = nameArgument.get(context)
+        if (dummyPlayerRef == null) {
+            context.sendMessage(Message.raw("Could not find dummy."))
+            return
+        }
+        val name = dummyPlayerRef.username
         val bulk = bulkArgument.get(context) ?: false
 
         if (name == "*") {
