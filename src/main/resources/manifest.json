@@ -1,7 +1,7 @@
 {
   "Group": "JustLime",
   "Name": "DummyPlayers",
-  "Version": "1.7",
+  "Version": "1.7-SNAPSHOT",
   "Description": "Add Dummy Players to your hytale server!",
   "Authors": [
     {

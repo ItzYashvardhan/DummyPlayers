@@ -86,11 +86,7 @@ tasks {
         archiveBaseName.set(rootProject.name)
         archiveClassifier.set("")
         configurations = listOf(shadowBundle)
-        dependencies {
-            exclude { it.moduleGroup != "org.bstats" }
-        }
         relocate("org.bstats", "me.justlime.dummyplayer.libs.bstats")
-        minimize()
     }
 }
 

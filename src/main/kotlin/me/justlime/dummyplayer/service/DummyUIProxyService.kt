@@ -13,6 +13,7 @@ import com.hypixel.hytale.protocol.packets.window.SendWindowAction
 import com.hypixel.hytale.protocol.packets.window.UpdateWindow
 import com.hypixel.hytale.server.core.entity.entities.Player
 import com.hypixel.hytale.server.core.entity.entities.player.pages.PageManager
+import com.hypixel.hytale.server.core.entity.entities.player.pages.RespawnPage
 import com.hypixel.hytale.server.core.entity.entities.player.windows.ValidatedWindow
 import com.hypixel.hytale.server.core.universe.PlayerRef
 import me.justlime.dummyplayer.network.DummyPacketHandler
@@ -49,6 +50,9 @@ object DummyUIProxyService {
     private val closeWindowIdField = CloseWindow::class.java.getField("id")
     private val sendWindowActionIdField = SendWindowAction::class.java.getField("id")
     private val requiredAcksField = PageManager::class.java.getDeclaredField("customPageRequiredAcknowledgments").apply {
+        isAccessible = true
+    }
+    private val legacyCustomPageField = PageManager::class.java.getDeclaredField("legacyCustomPage").apply {
         isAccessible = true
     }
 
@@ -94,6 +98,17 @@ object DummyUIProxyService {
             packet is UpdateWindow ||
             packet is CloseWindow
         if (!isUiPacket) return false
+
+        if (packet is CustomPage && packet.key == RespawnPage::class.java.name) {
+            // Do not forward the vanilla death screen to viewers and do not invoke RespawnPage.onDismiss(),
+            // which would immediately call DeathComponent.respawn() and bypass DummyRespawnTickingSystem.
+            activeByDummy[dummyRef.uuid]?.let { existing ->
+                unbindSession(existing, resetDummy = false)
+                closeViewerPage(existing.viewerRef)
+            }
+            resetDummyUiState(dummyRef)
+            return true
+        }
 
         val session = resolveOrActivateSession(dummyRef, packet)
         if (session == null) {
@@ -383,13 +398,29 @@ object DummyUIProxyService {
             if (!dummyEntityRef.isValid) return@execute
             val dummyPlayer = dummyStore.getComponent(dummyEntityRef, Player.getComponentType()) ?: return@execute
             dummyPlayer.pageManager.let { pm ->
-                pm.resetPages(dummyRef)
+                if (pm.customPage is RespawnPage) {
+                    legacyCustomPageField.set(pm, null)
+                } else {
+                    pm.resetPages(dummyRef)
+                }
                 pm.clearLegacyCustomPageAcknowledgements()
             }
             for (windowId in windowIds) {
                 dummyPlayer.windowManager.getWindow(windowId) ?: continue
                 dummyPlayer.windowManager.closeWindow(dummyEntityRef, windowId, dummyStore)
             }
+        }
+    }
+
+    private fun closeViewerPage(viewerRef: PlayerRef) {
+        val viewerEntityRef = viewerRef.reference ?: return
+        if (!viewerRef.isValid || !viewerEntityRef.isValid) return
+
+        val viewerStore = viewerEntityRef.store
+        viewerStore.externalData.world.execute {
+            if (!viewerEntityRef.isValid || activeByViewer.containsKey(viewerRef.uuid)) return@execute
+            val viewerPlayer = viewerStore.getComponent(viewerEntityRef, Player.getComponentType()) ?: return@execute
+            viewerPlayer.pageManager.setPage(viewerEntityRef, viewerStore, Page.None)
         }
     }
 }

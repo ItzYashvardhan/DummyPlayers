@@ -33,13 +33,14 @@ class DummyRespawnTickingSystem : EntityTickingSystem<EntityStore>() {
             commandBuffer.removeComponent(ref, DummyRespawnTimerComponent.getComponentType())
             return
         }
-        val timerComponent = chunk.getComponent(index, DummyRespawnTimerComponent.getComponentType())
-        timerComponent?.timeRemaining -= dt
-        timerComponent?.timeRemaining?.let {
-            if (it <= 0) {
-                val ref = chunk.getReferenceTo(index)
-                commandBuffer.removeComponent(ref, DummyRespawnTimerComponent.getComponentType())
-                DeathComponent.respawn(store, ref)
+        val timerComponent = chunk.getComponent(index, DummyRespawnTimerComponent.getComponentType()) ?: return
+        timerComponent.timeRemaining -= dt
+        if (timerComponent.timeRemaining <= 0f) {
+            commandBuffer.removeComponent(ref, DummyRespawnTimerComponent.getComponentType())
+            commandBuffer.run { s ->
+                if (ref.isValid) {
+                    DeathComponent.respawn(s, ref)
+                }
             }
         }
     }
