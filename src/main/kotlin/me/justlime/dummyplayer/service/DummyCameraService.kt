@@ -8,6 +8,7 @@ import com.hypixel.hytale.protocol.packets.camera.SetServerCamera
 import com.hypixel.hytale.server.core.Message
 import com.hypixel.hytale.server.core.entity.entities.Player
 import com.hypixel.hytale.server.core.entity.entities.player.CameraManager
+import com.hypixel.hytale.server.core.modules.entity.tracker.NetworkId
 import com.hypixel.hytale.server.core.universe.PlayerRef
 
 object DummyCameraService {
@@ -36,8 +37,14 @@ object DummyCameraService {
 
 
 
+        val networkId = dummyStore.getComponent(dummyEntityRef, NetworkId.getComponentType())?.id
+        if (networkId == null) {
+            controller.sendMessage(Message.raw("Dummy has no network ID!"))
+            return
+        }
+
         settings.attachedToType = AttachedToType.EntityId
-        settings.attachedToEntityId = player.networkId
+        settings.attachedToEntityId = networkId
 
         // Configure POV (First Person)
         settings.isFirstPerson = true

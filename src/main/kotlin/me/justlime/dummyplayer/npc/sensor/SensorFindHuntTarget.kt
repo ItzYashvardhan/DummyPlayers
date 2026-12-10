@@ -13,7 +13,7 @@ import com.hypixel.hytale.server.npc.asset.builder.holder.DoubleHolder
 import com.hypixel.hytale.server.npc.asset.builder.validators.DoubleSingleValidator
 import com.hypixel.hytale.server.npc.corecomponents.SensorBase
 import com.hypixel.hytale.server.npc.corecomponents.builders.BuilderSensorBase
-import com.hypixel.hytale.server.npc.entities.NPCEntity
+import com.hypixel.hytale.server.npc.components.NPCComponent
 import com.hypixel.hytale.server.npc.instructions.ExecutionSupport
 import com.hypixel.hytale.server.npc.instructions.Sensor
 import com.hypixel.hytale.server.npc.sensorinfo.EntityPositionProvider
@@ -169,7 +169,7 @@ class SensorFindHuntTarget(
                 if (!DummyNpcWorldHelper.isValidHuntTarget(ref, candidate, store, targetPlayers = false, targetNPCs = true)) {
                     false
                 } else if (ignoreOwnRole) {
-                    val npcType = NPCEntity.getComponentType()
+                    val npcType = NPCComponent.getComponentType()
                     val npc = if (npcType != null) store.getComponent(candidate, npcType) else null
                     npc != null && npc.roleIndex != ownRoleIndex &&
                         (!requireLineOfSight || posCache.hasLineOfSight(ref, candidate, store))

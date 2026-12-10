@@ -30,7 +30,7 @@ class DummyPacketHandler(
     override fun write(packet: ToClientPacket) {
         if (packet is ServerMessage) {
             val dummyName = this.auth?.username ?: return
-            val formattedMessage = packet.message ?: return
+            val formattedMessage = packet.message
             val message = Message(formattedMessage)
             DummyChatListener.onPacketSend(dummyName, message)
             return

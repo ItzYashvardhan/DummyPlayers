@@ -1,17 +1,28 @@
 package me.justlime.dummyplayer.listener
 
+import com.hypixel.hytale.component.ArchetypeChunk
+import com.hypixel.hytale.component.CommandBuffer
+import com.hypixel.hytale.component.Ref
+import com.hypixel.hytale.component.Store
+import com.hypixel.hytale.component.query.Query
+import com.hypixel.hytale.component.system.EntityEventSystem
 import com.hypixel.hytale.event.EventPriority
 import com.hypixel.hytale.protocol.ToClientPacket
 import com.hypixel.hytale.protocol.packets.interface_.CustomPageEvent
 import com.hypixel.hytale.protocol.packets.player.ClientMovement
 import com.hypixel.hytale.protocol.packets.window.CloseWindow
 import com.hypixel.hytale.protocol.packets.window.SendWindowAction
+import com.hypixel.hytale.server.core.event.events.ecs.CraftRecipeEvent
+import com.hypixel.hytale.server.core.event.events.ecs.UseBlockEvent
 import com.hypixel.hytale.server.core.event.events.player.*
 import com.hypixel.hytale.server.core.io.adapter.PacketAdapters
 import com.hypixel.hytale.server.core.io.adapter.PacketFilter
 import com.hypixel.hytale.server.core.io.adapter.PacketWatcher
 import com.hypixel.hytale.server.core.io.handlers.game.GamePacketHandler
+import com.hypixel.hytale.server.core.universe.PlayerRef
+import com.hypixel.hytale.server.core.universe.world.storage.EntityStore
 import me.justlime.dummyplayer.DummyPlayerPlugin
+import me.justlime.dummyplayer.component.DummyPlayerComponent
 import me.justlime.dummyplayer.network.DummyPacketHandler
 import me.justlime.dummyplayer.service.DummyControllerService
 import me.justlime.dummyplayer.service.DummyInputQueue
@@ -50,7 +61,7 @@ class ListenerManager(val plugin: DummyPlayerPlugin) {
 
         // PlayerReadyEvent (Post-Spawn) ✖
         plugin.eventRegistry.register(PlayerReadyEvent::class.java) { event ->
-            val ref = event.player.playerRef
+            val ref = resolvePlayerRef(event.playerRef) ?: return@register
             if (ref.packetHandler is DummyPacketHandler) {
                 println("[DummyEvent] PlayerReady: ${ref.username} is ready.")
                 return@register
@@ -65,31 +76,54 @@ class ListenerManager(val plugin: DummyPlayerPlugin) {
             }
         }
 
-        // PlayerInteractEvent (Interacting with blocks/entities) ‼
-        plugin.eventRegistry.register(PlayerInteractEvent::class.java) { event ->
-            if (event.player.playerRef.packetHandler is DummyPacketHandler) {
-                println("[DummyEvent] PlayerInteract: ${event.player.playerRef.username} interacted.")
+        // UseBlockEvent.Post (replaces deprecated PlayerInteractEvent)
+        plugin.entityStoreRegistry.registerSystem(object : EntityEventSystem<EntityStore, UseBlockEvent.Post>(UseBlockEvent.Post::class.java) {
+            private val query = Query.and(DummyPlayerComponent.getComponentType(), PlayerRef.getComponentType())
+            override fun getQuery(): Query<EntityStore> = query
+            override fun handle(
+                index: Int,
+                archetypeChunk: ArchetypeChunk<EntityStore>,
+                store: Store<EntityStore>,
+                commandBuffer: CommandBuffer<EntityStore>,
+                event: UseBlockEvent.Post
+            ) {
+                val playerRef = archetypeChunk.getComponent(index, PlayerRef.getComponentType()) ?: return
+                if (playerRef.packetHandler is DummyPacketHandler) {
+                    println("[DummyEvent] UseBlock: ${playerRef.username} used ${event.blockType.id}.")
+                }
             }
-        }
+        })
 
-        // PlayerCraftEvent ‼
-        plugin.eventRegistry.register(PlayerCraftEvent::class.java) { event ->
-            if (event.player.playerRef.packetHandler is DummyPacketHandler) {
-                println("[DummyEvent] PlayerCraft: ${event.player.playerRef.username} crafted ${event.craftedRecipe?.id}")
+        plugin.entityStoreRegistry.registerSystem(object : EntityEventSystem<EntityStore, CraftRecipeEvent.Post>(CraftRecipeEvent.Post::class.java) {
+            private val query = Query.and(DummyPlayerComponent.getComponentType(), PlayerRef.getComponentType())
+            override fun getQuery(): Query<EntityStore> = query
+            override fun handle(
+                index: Int,
+                archetypeChunk: ArchetypeChunk<EntityStore>,
+                store: Store<EntityStore>,
+                commandBuffer: CommandBuffer<EntityStore>,
+                event: CraftRecipeEvent.Post
+            ) {
+                val playerRef = archetypeChunk.getComponent(index, PlayerRef.getComponentType()) ?: return
+                if (playerRef.packetHandler is DummyPacketHandler) {
+                    println("[DummyEvent] CraftRecipe: ${playerRef.username} crafted ${event.craftedRecipe.id}")
+                }
             }
-        }
+        })
 
         // PlayerMouseButtonEvent (Clicks) ‼
         plugin.eventRegistry.register(PlayerMouseButtonEvent::class.java) { event ->
-            if (event.player.playerRef.packetHandler is DummyPacketHandler) {
-                println("[DummyEvent] PlayerMouseButton: ${event.player.playerRef.username} clicked button ${event.mouseButton}")
+            val ref = event.playerRefComponent
+            if (ref.packetHandler is DummyPacketHandler) {
+                println("[DummyEvent] PlayerMouseButton: ${ref.username} clicked button ${event.mouseButton}")
             }
         }
 
         // PlayerMouseMotionEvent (Looking around) ‼
         plugin.eventRegistry.register(PlayerMouseMotionEvent::class.java) { event ->
-            if (event.player.playerRef.packetHandler is DummyPacketHandler) {
-                println("[DummyEvent] PlayerMouseMotion: ${event.player.playerRef.username} moved mouse.")
+            val ref = resolvePlayerRef(event.playerRef) ?: return@register
+            if (ref.packetHandler is DummyPacketHandler) {
+                println("[DummyEvent] PlayerMouseMotion: ${ref.username} moved mouse.")
             }
         }
 
@@ -125,8 +159,6 @@ class ListenerManager(val plugin: DummyPlayerPlugin) {
 
 
     fun register() {
-        // Dummies live in world playerRefs rather than Universe.playersByUuid, so include them
-        // as chat targets so both incoming player chat and dummy chat reach DummyPacketHandler.
         plugin.eventRegistry.registerGlobal(EventPriority.LAST, PlayerChatEvent::class.java) { event ->
             val senderUuid = event.sender.uuid
             val updatedTargets = ArrayList(event.targets)
@@ -157,7 +189,7 @@ class ListenerManager(val plugin: DummyPlayerPlugin) {
         }
 
         plugin.eventRegistry.registerGlobal(EventPriority.LAST, PlayerReadyEvent::class.java) { event ->
-            val readyRef = event.player.playerRef
+            val readyRef = resolvePlayerRef(event.playerRef) ?: return@registerGlobal
             if (readyRef.packetHandler !is DummyPacketHandler) {
                 DummyPlayerService.syncTabListForPlayer(readyRef)
             }
@@ -188,6 +220,17 @@ class ListenerManager(val plugin: DummyPlayerPlugin) {
             DummyInputQueue.queue.add(DummyInputQueue.PendingInput(dummyUuid, states, look))
             return@PacketFilter true
         })
+    }
+
+    private fun resolvePlayerRef(entityRef: Ref<EntityStore>): PlayerRef? {
+        if (!entityRef.isValid) return null
+        val store = entityRef.store
+        val world = store.externalData.world
+        return if (world.isInThread) {
+            store.getComponent(entityRef, PlayerRef.getComponentType())
+        } else {
+            null
+        }
     }
 }
 

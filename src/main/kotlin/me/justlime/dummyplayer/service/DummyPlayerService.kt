@@ -44,7 +44,7 @@ import com.hypixel.hytale.server.core.universe.world.storage.EntityStore
 import com.hypixel.hytale.server.npc.NPCPlugin
 import com.hypixel.hytale.server.npc.asset.builder.Builder
 import com.hypixel.hytale.server.npc.asset.builder.BuilderSupport
-import com.hypixel.hytale.server.npc.entities.NPCEntity
+import com.hypixel.hytale.server.npc.components.NPCComponent
 import com.hypixel.hytale.server.npc.interactions.NPCInteractionSimulationHandler
 import com.hypixel.hytale.server.npc.role.Role
 import com.hypixel.hytale.server.npc.role.support.RoleStats
@@ -266,7 +266,7 @@ object DummyPlayerService {
     fun setRole(dummyName: String, roleName: String) {
         val ref = getDummy(dummyName)?.reference ?: return
         val store = ref.store
-        val entityComponent = NPCEntity.getComponentType()
+        val entityComponent = NPCComponent.getComponentType()
         if (entityComponent == null) {
             Message.raw("Unable to change role because entity component is null")
             return
@@ -331,7 +331,7 @@ object DummyPlayerService {
 
         val cfg = DummyPlayerPlugin.instance.config.get()
         if (next) {
-            val npcType = NPCEntity.getComponentType()
+            val npcType = NPCComponent.getComponentType()
             val npcComp = if (npcType != null) store.getComponent(ref, npcType) else null
             val roleName = npcComp?.roleName?.takeIf { it.isNotBlank() }
                 ?: cfg?.resolvedDefaultRole()
@@ -417,7 +417,7 @@ object DummyPlayerService {
                 if (!ref.isValid) return@Runnable
                 val dummyComp = store.getComponent(ref, DummyPlayerComponent.getComponentType()) ?: return@Runnable
                 if (!dummyComp.isPersistent) return@Runnable
-                val npcType = NPCEntity.getComponentType()
+                val npcType = NPCComponent.getComponentType()
                 val npcComp = if (npcType != null) store.getComponent(ref, npcType) else null
                 val roleName = npcComp?.roleName?.takeIf { it.isNotBlank() } ?: cfg.resolvedDefaultRole()
                 persistDummyState(ref, store, world, dummyRef.username, dummyComp.simulatedPingMs, roleName)
@@ -457,7 +457,7 @@ object DummyPlayerService {
                         val dummyComp = store.getComponent(ref, DummyPlayerComponent.getComponentType())
                         var saveFuture: CompletableFuture<Void>? = null
                         if (dummyComp != null && dummyComp.isPersistent) {
-                            val npcType = NPCEntity.getComponentType()
+                            val npcType = NPCComponent.getComponentType()
                             val npcComp = if (npcType != null) store.getComponent(ref, npcType) else null
                             val roleName = npcComp?.roleName?.takeIf { it.isNotBlank() }
                                 ?: cfg?.resolvedDefaultRole()
@@ -528,7 +528,7 @@ object DummyPlayerService {
             val savedPlayer = loadedHolder.getComponent(Player.getComponentType())
             val savedDummy = loadedHolder.getComponent(DummyPlayerComponent.getComponentType())
             val savedTransform = loadedHolder.getComponent(TransformComponent.getComponentType())
-            val npcType = NPCEntity.getComponentType()
+            val npcType = NPCComponent.getComponentType()
             val savedNpc = if (npcType != null) loadedHolder.getComponent(npcType) else null
 
             val savedWorldName = savedPlayer?.playerConfigData?.world
@@ -756,8 +756,8 @@ object DummyPlayerService {
         rotation: Rotation3fc? = null,
         world: World? = null,
         roleName: String = DummyPlayerConfig.DEFAULT_ROLE
-    ): NPCEntity? {
-        val npcEntity = NPCEntity()
+    ): NPCComponent? {
+        val npcEntity = NPCComponent()
         val resolvedRole = roleName.ifBlank { DummyPlayerConfig.DEFAULT_ROLE }
         var roleIndex = NPCPlugin.get().getIndex(resolvedRole)
         var effectiveRoleName = resolvedRole
@@ -776,7 +776,7 @@ object DummyPlayerService {
         }
 
         // Register on the holder BEFORE buildRole so MotionControllerBase can find it
-        holder.putComponent(NPCEntity.getComponentType()!!, npcEntity)
+        holder.putComponent(NPCComponent.getComponentType()!!, npcEntity)
 
         if (world != null) {
             val worldTime = world.entityStore.store.getResource(WorldTimeResource.getResourceType())
@@ -901,7 +901,7 @@ object DummyPlayerService {
 
     // Sends packet to update Tab List & Map Player List
     private fun createListEntry(uuid: UUID, name: String, worldUuid: UUID?): ServerPlayerListPlayer {
-        return ServerPlayerListPlayer(uuid, name, worldUuid, 0, false, null)
+        return ServerPlayerListPlayer(uuid, name, worldUuid, 0, false, null, null)
     }
 
     private fun tabListAddPlayer(world: World, uuid: UUID, name: String) {

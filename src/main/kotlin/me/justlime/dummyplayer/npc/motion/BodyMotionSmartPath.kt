@@ -21,7 +21,7 @@ import com.hypixel.hytale.server.npc.corecomponents.BodyMotionBase
 import com.hypixel.hytale.server.npc.corecomponents.builders.BuilderBodyMotionBase
 import com.hypixel.hytale.server.npc.corecomponents.movement.BodyMotionFind
 import com.hypixel.hytale.server.npc.corecomponents.movement.builders.BuilderBodyMotionFind
-import com.hypixel.hytale.server.npc.entities.NPCEntity
+import com.hypixel.hytale.server.npc.components.NPCComponent
 import com.hypixel.hytale.server.npc.instructions.BodyMotion
 import com.hypixel.hytale.server.npc.instructions.ExecutionSupport
 import com.hypixel.hytale.server.npc.movement.NavState
@@ -237,7 +237,7 @@ class BodyMotionSmartPath(
 
     override fun motionControllerChanged(
         ref: Ref<EntityStore>?,
-        npcComponent: NPCEntity,
+        npcComponent: NPCComponent,
         motionController: MotionController?,
         componentAccessor: ComponentAccessor<EntityStore>?
     ) {

@@ -40,7 +40,7 @@ import com.hypixel.hytale.server.core.universe.world.chunk.section.ChunkSection
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore
 import com.hypixel.hytale.server.core.util.FillerBlockUtil
-import com.hypixel.hytale.server.npc.entities.NPCEntity
+import com.hypixel.hytale.server.npc.components.NPCComponent
 import com.hypixel.hytale.server.npc.util.EntityDetectionUtil
 import org.joml.Vector3d
 import org.joml.Vector3i
@@ -830,7 +830,7 @@ object DummyNpcWorldHelper {
      * Prevents mid-air block spamming the moment the block underneath is broken.
      */
     fun isDummyOnSolidGround(ref: Ref<EntityStore>, accessor: ComponentAccessor<EntityStore>): Boolean {
-        val npcType = NPCEntity.getComponentType()
+        val npcType = NPCComponent.getComponentType()
         val npc = if (npcType != null) accessor.getComponent(ref, npcType) else null
         val mc = npc?.role?.activeMotionController
         if (mc != null) {
@@ -949,7 +949,7 @@ object DummyNpcWorldHelper {
         upwardVy: Double,
         climbHeightBlocks: Int = 2
     ): Boolean {
-        val npcType = NPCEntity.getComponentType() ?: return false
+        val npcType = NPCComponent.getComponentType() ?: return false
         val npc = accessor.getComponent(ref, npcType) ?: return false
         val mc = npc.role?.activeMotionController ?: return false
         if (!isDummyOnSolidGround(ref, accessor)) return false
@@ -994,7 +994,7 @@ object DummyNpcWorldHelper {
         }
         AnimationUtils.playAnimation(ref, AnimationSlot.Movement, null, "Jump", false, accessor)
 
-        val npcType = NPCEntity.getComponentType() ?: return
+        val npcType = NPCComponent.getComponentType() ?: return
         val npc = accessor.getComponent(ref, npcType) ?: return
         val mc = npc.role?.activeMotionController ?: return
         val nudgeConfig = VelocityConfig().apply {
@@ -1023,7 +1023,7 @@ object DummyNpcWorldHelper {
         horizontalSpeed: Double,
         jumpVy: Double = 11.8
     ): Boolean {
-        val npcType = NPCEntity.getComponentType() ?: return false
+        val npcType = NPCComponent.getComponentType() ?: return false
         val npc = accessor.getComponent(ref, npcType) ?: return false
         val mc = npc.role?.activeMotionController ?: return false
         if (!isDummyOnSolidGround(ref, accessor)) return false
@@ -1054,7 +1054,7 @@ object DummyNpcWorldHelper {
     }
 
     fun clearJumpHorizontalMomentum(ref: Ref<EntityStore>, accessor: ComponentAccessor<EntityStore>) {
-        val npcType = NPCEntity.getComponentType() ?: return
+        val npcType = NPCComponent.getComponentType() ?: return
         val npc = accessor.getComponent(ref, npcType) ?: return
         npc.role?.activeMotionController?.clearExternalForces()
     }
@@ -1205,7 +1205,7 @@ object DummyNpcWorldHelper {
             return targetPlayers && EntityDetectionUtil.isDetectableByNPCs(targetRef, accessor, playerComp)
         }
 
-        val npcType = NPCEntity.getComponentType() ?: return false
+        val npcType = NPCComponent.getComponentType() ?: return false
         accessor.getComponent(targetRef, npcType) ?: return false
         return targetNPCs && EntityDetectionUtil.isDetectableByNPCs(targetRef, accessor)
     }

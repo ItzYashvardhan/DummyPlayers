@@ -1,7 +1,7 @@
 {
   "Group": "JustLime",
   "Name": "DummyPlayers",
-  "Version": "1.7.0",
+  "Version": "1.8.0",
   "Description": "Add Dummy Players to your hytale server!",
   "Authors": [
     {
@@ -10,7 +10,7 @@
     }
   ],
   "Website": "https://discord.gg/rVsUJ4keZN",
-  "ServerVersion": ">=0.7.0",
+  "ServerVersion": ">=0.8.0",
   "Dependencies": {
     "Hytale:DamageModule": "*",
     "Hytale:NPC": "*"

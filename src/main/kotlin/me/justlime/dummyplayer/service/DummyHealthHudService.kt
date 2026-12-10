@@ -9,7 +9,7 @@ import com.hypixel.hytale.server.core.modules.entitystats.asset.DefaultEntitySta
 import com.hypixel.hytale.server.core.universe.PlayerRef
 import com.hypixel.hytale.server.core.universe.Universe
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore
-import com.hypixel.hytale.server.npc.entities.NPCEntity
+import com.hypixel.hytale.server.npc.components.NPCComponent
 import me.justlime.dummyplayer.component.DummyPlayerComponent
 import me.justlime.dummyplayer.ui.DummyHealthHud
 import me.justlime.dummyplayer.ui.DummyHealthSnapshot
@@ -131,7 +131,7 @@ object DummyHealthHudService {
         if (!entityRef.isValid) return null
 
         val dummyComp = store.getComponent(entityRef, DummyPlayerComponent.getComponentType()) ?: return null
-        val npcComp = NPCEntity.getComponentType()?.let { store.getComponent(entityRef, it) }
+        val npcComp = NPCComponent.getComponentType()?.let { store.getComponent(entityRef, it) }
         val statMap = store.getComponent(entityRef, EntityStatMap.getComponentType())
         val healthStat = statMap?.get(DefaultEntityStatTypes.getHealth())
         val isDead = store.getComponent(entityRef, DeathComponent.getComponentType()) != null
