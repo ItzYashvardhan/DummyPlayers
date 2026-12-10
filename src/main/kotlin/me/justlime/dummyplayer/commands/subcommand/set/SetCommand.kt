@@ -12,5 +12,8 @@ class SetCommand(plugin: DummyPlayerPlugin) : AbstractCommandCollection("set", "
         addSubCommand(SetRespawnTimerCommand(plugin))
         addSubCommand(SetSkinCommand())
         addSubCommand(SetRoleCommand())
+        addSubCommand(SetDefaultRoleCommand(plugin))
+        addSubCommand(SetImmuneCommand())
+        addSubCommand(SetPersistentCommand())
     }
 }

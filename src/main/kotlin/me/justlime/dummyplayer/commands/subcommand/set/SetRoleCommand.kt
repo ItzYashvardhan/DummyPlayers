@@ -43,6 +43,6 @@ class SetRoleCommand : AbstractPlayerCommand("role", "Set dummy role") {
         val roleName = roleNameArg.get(context)
 
         DummyPlayerService.setRole(dummyName, roleName.keyName)
-        context.sendMessage(Message.raw("Role for dummy '$dummyName' set to '$roleName'."))
+        context.sendMessage(Message.raw("Role for dummy '$dummyName' set to '${roleName.keyName}'."))
     }
 }

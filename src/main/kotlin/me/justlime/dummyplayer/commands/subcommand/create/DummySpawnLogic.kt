@@ -37,6 +37,9 @@ object DummySpawnLogic {
         yawRot: RelativeFloat? = null,
         pitchRot: RelativeFloat? = null,
         rollRot: RelativeFloat? = null,
+        roleName: String? = null,
+        immune: Boolean = false,
+        persistent: Boolean = false,
     ) {
         var safeAmount = amount
         if (safeAmount > 100) {
@@ -105,11 +108,29 @@ object DummySpawnLogic {
                 }
 
                 world.execute {
-                    DummyPlayerService.spawnDummy(world,store ,ref,dummyName, ping, spawnPos, rotation, finalSkin)
+                    DummyPlayerService.spawnDummy(
+                        world = world,
+                        store = store,
+                        ref = ref,
+                        username = dummyName,
+                        ping = ping,
+                        position = spawnPos,
+                        rotation = rotation,
+                        skin = finalSkin,
+                        roleName = roleName,
+                        immune = immune,
+                        persistent = persistent
+                    )
                         .thenAccept { result ->
                             when (result) {
                                 is DummyValidationResult.Success -> {
-                                    playerRef.sendMessage(Message.raw("Created dummy: $dummyName"))
+                                    val tags = buildList {
+                                        if (!roleName.isNullOrBlank()) add("role=$roleName")
+                                        if (immune) add("immune")
+                                        if (persistent) add("persistent")
+                                    }
+                                    val suffix = if (tags.isNotEmpty()) " (${tags.joinToString(", ")})" else ""
+                                    playerRef.sendMessage(Message.raw("Created dummy: $dummyName$suffix"))
                                 }
 
                                 is DummyValidationResult.AlreadyExists -> {

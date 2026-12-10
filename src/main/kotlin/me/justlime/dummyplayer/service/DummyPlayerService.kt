@@ -1,5 +1,9 @@
 package me.justlime.dummyplayer.service
 
+import com.google.gson.Gson
+import com.hypixel.hytale.assetstore.map.AssetMapWithIndexes
+import com.hypixel.hytale.component.Component
+import com.hypixel.hytale.component.ComponentType
 import com.hypixel.hytale.component.Holder
 import com.hypixel.hytale.component.Ref
 import com.hypixel.hytale.component.Store
@@ -16,6 +20,8 @@ import com.hypixel.hytale.protocol.packets.interface_.ServerPlayerListPlayer
 import com.hypixel.hytale.protocol.packets.stream.StreamType
 import com.hypixel.hytale.protocol.packets.voice.RelayedVoiceData
 import com.hypixel.hytale.server.core.Message
+import com.hypixel.hytale.server.core.asset.type.model.config.Model
+import com.hypixel.hytale.server.core.asset.type.model.config.ModelAsset
 import com.hypixel.hytale.server.core.auth.PlayerAuthentication
 import com.hypixel.hytale.server.core.cosmetics.CosmeticsModule
 import com.hypixel.hytale.server.core.entity.InteractionManager
@@ -25,6 +31,7 @@ import com.hypixel.hytale.server.core.entity.entities.player.data.PlayerRespawnP
 import com.hypixel.hytale.server.core.entity.nameplate.Nameplate
 import com.hypixel.hytale.server.core.io.ProtocolVersion
 import com.hypixel.hytale.server.core.modules.entity.component.*
+import com.hypixel.hytale.server.core.modules.entity.damage.DeathComponent
 import com.hypixel.hytale.server.core.modules.entity.player.ChunkTracker
 import com.hypixel.hytale.server.core.modules.entity.player.PlayerSkinComponent
 import com.hypixel.hytale.server.core.modules.entity.tracker.EntityTrackerSystems
@@ -43,8 +50,11 @@ import com.hypixel.hytale.server.npc.role.Role
 import com.hypixel.hytale.server.npc.role.support.RoleStats
 import com.hypixel.hytale.server.npc.systems.RoleChangeSystem
 import com.hypixel.hytale.server.npc.util.expression.ExecutionContext
+import me.justlime.dummyplayer.DummyPlayerPlugin
 import me.justlime.dummyplayer.channels.DummyChannelConnection
 import me.justlime.dummyplayer.component.DummyPlayerComponent
+import me.justlime.dummyplayer.component.DummyRespawnTimerComponent
+import me.justlime.dummyplayer.configuration.DummyPlayerConfig
 import me.justlime.dummyplayer.listener.DummyPlayerEvent
 import me.justlime.dummyplayer.model.enums.DummyValidationResult
 import me.justlime.dummyplayer.network.DummyPacketHandler
@@ -54,11 +64,12 @@ import org.joml.Vector3i
 import java.util.*
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 
 
 object DummyPlayerService {
 
-    //    private val cloneCounts = ConcurrentHashMap<String, AtomicInteger>()
+    private val gson = Gson()
     private val dummies = ConcurrentHashMap<UUID, PlayerRef>()
     private val holders = ConcurrentHashMap<UUID, Holder<EntityStore>>()
 
@@ -68,12 +79,15 @@ object DummyPlayerService {
     fun spawnDummy(
         world: World,
         store: Store<EntityStore>,
-        ref: Ref<EntityStore>,
+        ref: Ref<EntityStore>?,
         username: String,
         ping: Long,
         position: Vector3d,
         rotation: Rotation3f,
-        skin: PlayerSkin
+        skin: PlayerSkin,
+        roleName: String? = null,
+        immune: Boolean = false,
+        persistent: Boolean = false
     ): CompletableFuture<DummyValidationResult> {
         val uuid = getDummyUUID(username)
 
@@ -85,6 +99,10 @@ object DummyPlayerService {
             dummies.remove(uuid)
             holders.remove(uuid)
         }
+
+        val effectiveRole = roleName?.takeIf { it.isNotBlank() }
+            ?: DummyPlayerPlugin.instance.config.get()?.resolvedDefaultRole()
+            ?: DummyPlayerConfig.DEFAULT_ROLE
 
         // Core Network Objects
         val holder = EntityStore.REGISTRY.newHolder()
@@ -109,27 +127,38 @@ object DummyPlayerService {
         val dummyRef = PlayerRef(holder, uuid, username, "en_US", dummyHandler, chunkTracker)
         println("Setting up Components")
         setupHolderComponents(
-            holder,
-            dummyRef,
-            chunkTracker,
-            uuid,
-            skin,
-            dummyHandler,
-            username,
-            spawnPos,
-            spawnRot,
-            world
+            holder = holder,
+            dummyRef = dummyRef,
+            chunkTracker = chunkTracker,
+            uuid = uuid,
+            skin = skin,
+            dummyHandler = dummyHandler,
+            username = username,
+            spawnPos = spawnPos,
+            spawnRot = spawnRot,
+            world = world,
+            roleName = effectiveRole,
+            ping = ping,
+            immune = immune,
+            persistent = persistent
         )
 
         // Add to World
-//        modifyUniversePlayersMap { it[uuid] = dummyRef }
         println("Adding Dummy Player to world")
         val result: CompletableFuture<DummyValidationResult> =
-            world.addPlayer(dummyRef, spawnTransform)?.thenApply { ref ->
-                if (ref != null && ref.isValid) {
+            world.addPlayer(dummyRef, spawnTransform)?.thenApply { addedPlayerRef ->
+                val entityRef = addedPlayerRef?.reference
+                if (addedPlayerRef != null && addedPlayerRef.isValid && entityRef != null && entityRef.isValid) {
                     dummies[uuid] = dummyRef
                     holders[uuid] = holder
                     tabListAddPlayer(world, uuid, username)
+                    if (persistent) {
+                        world.execute {
+                            if (entityRef.isValid) {
+                                persistDummyState(entityRef, world.entityStore.store, world, username, ping, effectiveRole)
+                            }
+                        }
+                    }
                     DummyValidationResult.Success(dummyRef, dummyRef)
                 } else DummyValidationResult.Failure("Invalid dummy reference")
             } ?: CompletableFuture.completedFuture(DummyValidationResult.Failure("Failed to add dummy to the world"))
@@ -178,6 +207,9 @@ object DummyPlayerService {
             val modelComponent = ModelComponent(newModel)
             store.putComponent(entity, ModelComponent.getComponentType(), modelComponent)
         }
+        store.getComponent(entity, DummyPlayerComponent.getComponentType())?.let { dummyComp ->
+            dummyComp.savedSkinJson = serializeSkin(safeSkin)
+        }
         return true
     }
 
@@ -187,8 +219,17 @@ object DummyPlayerService {
     fun deleteDummy(username: String): Boolean {
         val uuid = getDummyUUID(username)
         DummyUIProxyService.unbindDummy(uuid)
+        DummyHealthHudService.onDummyRemoved(uuid)
         val dummyRef = dummies.remove(uuid) ?: return false
         holders.remove(uuid)
+        val cfg = DummyPlayerPlugin.instance.config.get()
+        if (cfg != null && cfg.removePersistentRecord(dummyRef.username)) {
+            DummyPlayerPlugin.instance.config.save()
+        }
+        try {
+            Universe.get().playerStorage.remove(uuid)
+        } catch (_: Exception) {
+        }
         val entity = dummyRef.reference
         if (entity != null && entity.isValid) {
             val world = entity.store.externalData.world
@@ -245,6 +286,448 @@ object DummyPlayerService {
 
         val roleIndex = NPCPlugin.get().getIndex(roleName)
         RoleChangeSystem.requestRoleChange(ref, npcRole, roleIndex, true, store)
+
+        val cfg = DummyPlayerPlugin.instance.config.get()
+        val dummyComp = store.getComponent(ref, DummyPlayerComponent.getComponentType())
+        if (cfg != null && dummyComp?.isPersistent == true) {
+            val dummyRef = store.getComponent(ref, PlayerRef.getComponentType())
+            val world = store.externalData.world
+            val uname = dummyRef?.username ?: dummyName
+            cfg.upsertPersistentRecord(
+                DummyPlayerConfig.PersistentDummyRecord(
+                    username = uname,
+                    ping = dummyComp.simulatedPingMs,
+                    worldName = world.name,
+                    roleName = roleName
+                )
+            )
+            DummyPlayerPlugin.instance.config.save()
+        }
+    }
+
+    fun setImmune(dummyName: String, immune: Boolean?): Boolean? {
+        val ref = getDummy(dummyName)?.reference ?: return null
+        if (!ref.isValid) return null
+        val store = ref.store
+        val dummyComp = store.getComponent(ref, DummyPlayerComponent.getComponentType()) ?: return null
+        val next = immune ?: !dummyComp.isImmune
+        dummyComp.isImmune = next
+        if (next) {
+            dummyComp.hitCount = 0
+            dummyComp.totalDamageTaken = 0f
+        }
+        return next
+    }
+
+    fun setPersistent(dummyName: String, persistent: Boolean?): Boolean? {
+        val dummyRef = getDummy(dummyName) ?: return null
+        val ref = dummyRef.reference ?: return null
+        if (!ref.isValid) return null
+        val store = ref.store
+        val world = store.externalData.world
+        val dummyComp = store.getComponent(ref, DummyPlayerComponent.getComponentType()) ?: return null
+        val next = persistent ?: !dummyComp.isPersistent
+        dummyComp.isPersistent = next
+
+        val cfg = DummyPlayerPlugin.instance.config.get()
+        if (next) {
+            val npcType = NPCEntity.getComponentType()
+            val npcComp = if (npcType != null) store.getComponent(ref, npcType) else null
+            val roleName = npcComp?.roleName?.takeIf { it.isNotBlank() }
+                ?: cfg?.resolvedDefaultRole()
+                ?: DummyPlayerConfig.DEFAULT_ROLE
+            persistDummyState(ref, store, world, dummyRef.username, dummyComp.simulatedPingMs, roleName)
+        } else {
+            if (cfg != null && cfg.removePersistentRecord(dummyRef.username)) {
+                DummyPlayerPlugin.instance.config.save()
+            }
+            try {
+                Universe.get().playerStorage.remove(dummyRef.uuid)
+            } catch (_: Exception) {
+            }
+        }
+        return next
+    }
+
+    private fun persistDummyState(
+        ref: Ref<EntityStore>,
+        store: Store<EntityStore>,
+        world: World,
+        username: String,
+        ping: Long,
+        roleName: String
+    ): CompletableFuture<Void>? {
+        val dummyComp = store.getComponent(ref, DummyPlayerComponent.getComponentType()) ?: return null
+        dummyComp.isPersistent = true
+        if (dummyComp.savedSkinJson == null) {
+            val skinComp = store.getComponent(ref, PlayerSkinComponent.getComponentType())
+            if (skinComp != null) {
+                dummyComp.savedSkinJson = serializeSkin(skinComp.playerSkin)
+            }
+        }
+
+        val playerComp = store.getComponent(ref, Player.getComponentType())
+        val transformComp = store.getComponent(ref, TransformComponent.getComponentType())
+        val headRotComp = store.getComponent(ref, HeadRotation.getComponentType())
+        if (playerComp != null && transformComp != null) {
+            val headRot = headRotComp?.rotation ?: transformComp.rotation
+            playerComp.playerConfigData.setWorld(world.name)
+            playerComp.playerConfigData.getPerWorldData(world.name)
+                .setLastPosition(Transform(Vector3d(transformComp.position), Rotation3f(headRot)))
+        }
+
+        val holderCopy = createShallowHolder(ref, store)
+        val saveFuture = playerComp?.saveConfig(world, holderCopy, true)
+
+        val cfg = DummyPlayerPlugin.instance.config.get()
+        if (cfg != null) {
+            cfg.upsertPersistentRecord(
+                DummyPlayerConfig.PersistentDummyRecord(
+                    username = username,
+                    ping = ping,
+                    worldName = world.name,
+                    roleName = roleName
+                )
+            )
+            DummyPlayerPlugin.instance.config.save()
+        }
+        return saveFuture
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun createShallowHolder(ref: Ref<EntityStore>, store: Store<EntityStore>): Holder<EntityStore> {
+        val holder = EntityStore.REGISTRY.newHolder()
+        val archetype = store.getArchetype(ref)
+        for (i in archetype.minIndex until archetype.length()) {
+            val componentType = archetype.get(i) as? ComponentType<EntityStore, Component<EntityStore>> ?: continue
+            val component = store.getComponent(ref, componentType) ?: continue
+            holder.addComponent(componentType, component)
+        }
+        return holder
+    }
+
+    fun saveAllPersistentDummies() {
+        val cfg = DummyPlayerPlugin.instance.config.get() ?: return
+        dummies.values.toList().forEach { dummyRef ->
+            val ref = dummyRef.reference ?: return@forEach
+            if (!ref.isValid) return@forEach
+            val store = ref.store
+            val world = store.externalData.world
+            val saveTask = Runnable {
+                if (!ref.isValid) return@Runnable
+                val dummyComp = store.getComponent(ref, DummyPlayerComponent.getComponentType()) ?: return@Runnable
+                if (!dummyComp.isPersistent) return@Runnable
+                val npcType = NPCEntity.getComponentType()
+                val npcComp = if (npcType != null) store.getComponent(ref, npcType) else null
+                val roleName = npcComp?.roleName?.takeIf { it.isNotBlank() } ?: cfg.resolvedDefaultRole()
+                persistDummyState(ref, store, world, dummyRef.username, dummyComp.simulatedPingMs, roleName)
+            }
+            if (world.isInThread) {
+                saveTask.run()
+            } else if (world.isAlive) {
+                try {
+                    world.execute(saveTask)
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
+    /**
+     * Runs on ShutdownEvent BEFORE Universe shuts down worlds, so persistent dummies are saved
+     * in their actual world and removed before World.stopIndividualWorld drains them to default.
+     */
+    fun shutdownAllDummies() {
+        val cfg = DummyPlayerPlugin.instance.config.get()
+        val tasks = mutableListOf<CompletableFuture<Void>>()
+        dummies.values.toList().forEach { dummyRef ->
+            val uuid = dummyRef.uuid
+            val ref = dummyRef.reference
+            if (ref == null || !ref.isValid) {
+                dummies.remove(uuid)
+                holders.remove(uuid)
+                return@forEach
+            }
+            val store = ref.store
+            val world = store.externalData.world
+            val doneFuture = CompletableFuture<Void>()
+            val task = Runnable {
+                try {
+                    if (ref.isValid) {
+                        val dummyComp = store.getComponent(ref, DummyPlayerComponent.getComponentType())
+                        var saveFuture: CompletableFuture<Void>? = null
+                        if (dummyComp != null && dummyComp.isPersistent) {
+                            val npcType = NPCEntity.getComponentType()
+                            val npcComp = if (npcType != null) store.getComponent(ref, npcType) else null
+                            val roleName = npcComp?.roleName?.takeIf { it.isNotBlank() }
+                                ?: cfg?.resolvedDefaultRole()
+                                ?: DummyPlayerConfig.DEFAULT_ROLE
+                            saveFuture = persistDummyState(ref, store, world, dummyRef.username, dummyComp.simulatedPingMs, roleName)
+                        }
+                        DummyUIProxyService.unbindDummy(uuid)
+                        DummyHealthHudService.onDummyRemoved(uuid)
+                        dummies.remove(uuid)
+                        holders.remove(uuid)
+                        try {
+                            dummyRef.removeFromStore()
+                        } catch (_: Exception) {
+                        }
+                        try {
+                            world.untrackPlayerRef(dummyRef)
+                        } catch (_: Exception) {
+                        }
+                        if (saveFuture != null) {
+                            saveFuture.whenComplete { _, _ -> doneFuture.complete(null) }
+                            return@Runnable
+                        }
+                    }
+                    doneFuture.complete(null)
+                } catch (_: Throwable) {
+                    doneFuture.complete(null)
+                }
+            }
+            if (world.isInThread) {
+                task.run()
+            } else if (world.isAlive) {
+                try {
+                    world.execute(task)
+                } catch (_: Exception) {
+                    doneFuture.complete(null)
+                }
+            } else {
+                doneFuture.complete(null)
+            }
+            tasks.add(doneFuture)
+        }
+        if (tasks.isNotEmpty()) {
+            try {
+                CompletableFuture.allOf(*tasks.toTypedArray()).get(5, TimeUnit.SECONDS)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun restorePersistentDummies() {
+        val cfg = DummyPlayerPlugin.instance.config.get() ?: return
+        val records = cfg.getPersistentRecords()
+        if (records.isEmpty()) return
+
+        println("[DummyPlayer] Restoring ${records.size} persistent dummy player(s)...")
+        records.forEach { record ->
+            restorePersistentDummy(record)
+        }
+    }
+
+    private fun restorePersistentDummy(record: DummyPlayerConfig.PersistentDummyRecord) {
+        val username = record.username
+        val uuid = getDummyUUID(username)
+        val existing = getDummy(uuid)
+        if (existing != null && existing.isValid) return
+
+        Universe.get().playerStorage.load(uuid).thenCompose { loadedHolder ->
+            val savedPlayer = loadedHolder.getComponent(Player.getComponentType())
+            val savedDummy = loadedHolder.getComponent(DummyPlayerComponent.getComponentType())
+            val savedTransform = loadedHolder.getComponent(TransformComponent.getComponentType())
+            val npcType = NPCEntity.getComponentType()
+            val savedNpc = if (npcType != null) loadedHolder.getComponent(npcType) else null
+
+            val savedWorldName = savedPlayer?.playerConfigData?.world
+            val targetWorld = record.worldName?.takeIf { it.isNotBlank() }?.let { Universe.get().getWorld(it) }
+                ?: savedWorldName?.takeIf { it.isNotBlank() }?.let { Universe.get().getWorld(it) }
+                ?: Universe.get().defaultWorld
+
+            if (targetWorld == null) {
+                return@thenCompose CompletableFuture.completedFuture(
+                    DummyValidationResult.Failure("No loaded world available for persistent dummy '$username'")
+                )
+            }
+
+            val roleName = savedNpc?.roleName?.takeIf { it.isNotBlank() }
+                ?: record.roleName.ifBlank { DummyPlayerConfig.DEFAULT_ROLE }
+            val ping = if (savedDummy != null && savedDummy.simulatedPingMs > 0L) savedDummy.simulatedPingMs else record.ping
+
+            val skinFuture: CompletableFuture<PlayerSkin> = deserializeSkin(savedDummy?.savedSkinJson)?.let {
+                CompletableFuture.completedFuture(Utilities.ensureValidSkin(it))
+            } ?: Utilities.getSkin(username).thenApply { Utilities.ensureValidSkin(it) }
+
+            skinFuture.thenCompose { resolvedSkin ->
+                val resultFuture = CompletableFuture<DummyValidationResult>()
+                val hasExistingData = savedPlayer != null && savedTransform != null
+                if (!hasExistingData) {
+                    val spawnFuture = targetWorld.worldConfig.spawnProvider
+                        ?.getSpawnPointAsync(targetWorld, uuid)
+                        ?: CompletableFuture.completedFuture(Transform(Vector3d(0.0, 80.0, 0.0), Rotation3f(0f, 0f, 0f)))
+                    return@thenCompose spawnFuture.thenCompose { fallbackTransform ->
+                        val spawnPos = Vector3d(
+                            fallbackTransform.position.x,
+                            fallbackTransform.position.y - 1.0,
+                            fallbackTransform.position.z
+                        )
+                        val innerFuture = CompletableFuture<DummyValidationResult>()
+                        targetWorld.execute {
+                            spawnDummy(
+                                world = targetWorld,
+                                store = targetWorld.entityStore.store,
+                                ref = null,
+                                username = username,
+                                ping = ping,
+                                position = spawnPos,
+                                rotation = fallbackTransform.rotation,
+                                skin = resolvedSkin,
+                                roleName = roleName,
+                                immune = savedDummy?.isImmune ?: false,
+                                persistent = true
+                            ).whenComplete { res, err ->
+                                if (err != null) innerFuture.completeExceptionally(err)
+                                else innerFuture.complete(res)
+                            }
+                        }
+                        innerFuture
+                    }
+                }
+                targetWorld.execute {
+                    try {
+
+                        val channelConnection = DummyChannelConnection()
+                        val protocolVersion = ProtocolVersion(ProtocolSettings.PROTOCOL_VERSION)
+                        val authentication = PlayerAuthentication(uuid, username)
+                        val dummyHandler = DummyPacketHandler(channelConnection, protocolVersion, authentication, ping)
+                        for (nc in NetworkChannel.VALUES) {
+                            dummyHandler.setChannel(nc, channelConnection)
+                        }
+                        val connectSetup = DummyPlayerEvent.setupConnect(dummyHandler, username, uuid, authentication)
+                        if (connectSetup != null && connectSetup.isCancelled) {
+                            resultFuture.complete(
+                                DummyValidationResult.ConnectionDenied(connectSetup.reason.rawText ?: "Connection rejected.")
+                            )
+                            return@execute
+                        }
+
+                        loadedHolder.tryRemoveComponent(DeathComponent.getComponentType())
+                        loadedHolder.tryRemoveComponent(DummyRespawnTimerComponent.getComponentType())
+
+                        val chunkTracker = ChunkTracker()
+                        val dummyRef = PlayerRef(loadedHolder, uuid, username, "en_US", dummyHandler, chunkTracker)
+                        chunkTracker.setDefaultMaxSectionsPerSecond(dummyRef)
+
+                        loadedHolder.putComponent(PlayerRef.getComponentType(), dummyRef)
+                        loadedHolder.putComponent(ChunkTracker.getComponentType(), chunkTracker)
+                        loadedHolder.putComponent(UUIDComponent.getComponentType(), UUIDComponent(uuid))
+                        loadedHolder.ensureComponent(PositionDataComponent.getComponentType())
+                        loadedHolder.ensureComponent(MovementAudioComponent.getComponentType())
+
+                        val perWorldLast = savedPlayer.playerConfigData.getPerWorldData(targetWorld.name).lastPosition
+                        val usePerWorldPos = savedWorldName != null &&
+                            !savedWorldName.equals(targetWorld.name, ignoreCase = true) &&
+                            perWorldLast != null
+                        val spawnRot = if (usePerWorldPos) {
+                            Rotation3f(perWorldLast.rotation.x, perWorldLast.rotation.y, perWorldLast.rotation.z)
+                        } else {
+                            Rotation3f(savedTransform.rotation.x, savedTransform.rotation.y, savedTransform.rotation.z)
+                        }
+                        val spawnPos = if (usePerWorldPos) {
+                            Vector3d(perWorldLast.position.x, perWorldLast.position.y, perWorldLast.position.z)
+                        } else {
+                            Vector3d(savedTransform.position.x, savedTransform.position.y, savedTransform.position.z)
+                        }
+                        loadedHolder.putComponent(TransformComponent.getComponentType(), TransformComponent(spawnPos, spawnRot))
+                        loadedHolder.putComponent(HeadRotation.getComponentType(), HeadRotation(spawnRot))
+
+                        val playerComponent = loadedHolder.ensureAndGetComponent(Player.getComponentType())
+                        playerComponent.init(uuid, dummyRef)
+                        playerComponent.playerConfigData.cleanup(Universe.get())
+                        playerComponent.playerConfigData.setWorld(targetWorld.name)
+                        playerComponent.clientViewRadius = 4 * 32
+
+                        val safeSkin = Utilities.ensureValidSkin(resolvedSkin)
+                        loadedHolder.putComponent(PlayerSkinComponent.getComponentType(), PlayerSkinComponent(safeSkin))
+                        val dummyModel = CosmeticsModule.get().createModel(safeSkin)
+                            ?: CosmeticsModule.get().createRandomModel(Random())
+                        if (dummyModel != null) {
+                            loadedHolder.putComponent(ModelComponent.getComponentType(), ModelComponent(dummyModel))
+                            dummyModel.boundingBox?.let {
+                                loadedHolder.putComponent(BoundingBox.getComponentType(), BoundingBox(it))
+                            }
+                        }
+
+                        loadedHolder.putComponent(Nameplate.getComponentType(), Nameplate(username))
+                        loadedHolder.putComponent(DisplayNameComponent.getComponentType(), DisplayNameComponent(Message.raw(username)))
+                        loadedHolder.putComponent(PersistentDisplayName.getComponentType(), PersistentDisplayName(Message.raw(username)))
+
+                        val dummyComp = loadedHolder.ensureAndGetComponent(DummyPlayerComponent.getComponentType())
+                        dummyComp.isPersistent = true
+                        dummyComp.simulatedPingMs = ping
+                        if (dummyComp.savedSkinJson == null) {
+                            dummyComp.savedSkinJson = serializeSkin(safeSkin)
+                        }
+
+                        val builtNpc = createNPCEntity(loadedHolder, spawnPos, spawnRot, targetWorld, roleName)
+                        val appearanceName = builtNpc?.role?.appearanceName
+                        if (appearanceName != null && !appearanceName.equals("Player", ignoreCase = true)) {
+                            val roleModelAsset = ModelAsset.getAssetMap().getAsset(appearanceName)
+                            if (roleModelAsset != null) {
+                                val scaledModel = Model.createScaledModel(roleModelAsset, 1.0f)
+                                loadedHolder.putComponent(ModelComponent.getComponentType(), ModelComponent(scaledModel))
+                                scaledModel.boundingBox?.let {
+                                    loadedHolder.putComponent(BoundingBox.getComponentType(), BoundingBox(it))
+                                }
+                            }
+                        }
+
+                        dummyHandler.playerRef = dummyRef
+                        val entityViewer = EntityTrackerSystems.EntityViewer(playerComponent.viewRadius * 32, dummyHandler)
+                        loadedHolder.putComponent(EntityTrackerSystems.EntityViewer.getComponentType(), entityViewer)
+                        loadedHolder.putComponent(
+                            InteractionModule.get().interactionManagerComponent,
+                            InteractionManager(null, NPCInteractionSimulationHandler())
+                        )
+
+                        val addFuture = targetWorld.addPlayer(dummyRef, Transform(spawnPos, spawnRot))
+                        if (addFuture == null) {
+                            resultFuture.complete(DummyValidationResult.Failure("Failed to add restored dummy to world"))
+                            return@execute
+                        }
+                        addFuture.whenComplete { addedRef, addErr ->
+                            if (addErr != null) {
+                                resultFuture.completeExceptionally(addErr)
+                            } else if (addedRef != null && addedRef.isValid) {
+                                dummies[uuid] = dummyRef
+                                holders[uuid] = loadedHolder
+                                tabListAddPlayer(targetWorld, uuid, username)
+                                resultFuture.complete(DummyValidationResult.Success(dummyRef, dummyRef))
+                            } else {
+                                resultFuture.complete(DummyValidationResult.Failure("Invalid restored dummy reference"))
+                            }
+                        }
+                        DummyPlayerEvent.connect(loadedHolder, dummyRef, targetWorld)
+                    } catch (e: Exception) {
+                        resultFuture.completeExceptionally(e)
+                    }
+                }
+                resultFuture
+            }
+        }.exceptionally { ex ->
+            println("[DummyPlayer] Failed to restore persistent dummy '${record.username}': ${ex.message}")
+            DummyValidationResult.Failure(ex.message ?: "Restore error", ex)
+        }
+    }
+
+    private fun serializeSkin(skin: PlayerSkin?): String? {
+        if (skin == null) return null
+        return try {
+            gson.toJson(skin)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun deserializeSkin(json: String?): PlayerSkin? {
+        if (json.isNullOrBlank()) return null
+        return try {
+            gson.fromJson(json, PlayerSkin::class.java)
+        } catch (_: Exception) {
+            null
+        }
     }
 
     fun getHighestDummySuffixAndName(baseName: String): Pair<Int, String> {
@@ -271,16 +754,24 @@ object DummyPlayerService {
         holder: Holder<EntityStore>,
         position: Vector3d? = null,
         rotation: Rotation3fc? = null,
-        world: World? = null
+        world: World? = null,
+        roleName: String = DummyPlayerConfig.DEFAULT_ROLE
     ): NPCEntity? {
         val npcEntity = NPCEntity()
-        val roleName = "Dummy_Player"
+        val resolvedRole = roleName.ifBlank { DummyPlayerConfig.DEFAULT_ROLE }
+        var roleIndex = NPCPlugin.get().getIndex(resolvedRole)
+        var effectiveRoleName = resolvedRole
+        if (roleIndex < 0 && resolvedRole != DummyPlayerConfig.DEFAULT_ROLE) {
+            println("[DummyPlayer] WARNING: Role '$resolvedRole' not found, falling back to '${DummyPlayerConfig.DEFAULT_ROLE}'.")
+            effectiveRoleName = DummyPlayerConfig.DEFAULT_ROLE
+            roleIndex = NPCPlugin.get().getIndex(effectiveRoleName)
+        }
 
-        npcEntity.roleName = roleName
-        npcEntity.roleIndex = NPCPlugin.get().getIndex(roleName)
+        npcEntity.roleName = effectiveRoleName
+        npcEntity.roleIndex = roleIndex
 
         if (npcEntity.roleIndex < 0) {
-            println("[DummyPlayer] ERROR: Role '$roleName' is missing or failed to load. Check JSON syntax.")
+            println("[DummyPlayer] ERROR: Role '$effectiveRoleName' is missing or failed to load. Check JSON syntax.")
             return null
         }
 
@@ -297,8 +788,7 @@ object DummyPlayerService {
         }
 
         val plugin = NPCPlugin.get()
-        val roleIndex = npcEntity.roleIndex
-        val builderInfo = plugin.prepareRoleBuilderInfo(roleIndex)
+        val builderInfo = plugin.prepareRoleBuilderInfo(npcEntity.roleIndex)
 
         @Suppress("UNCHECKED_CAST")
         val roleBuilder = builderInfo.builder as Builder<Role>
@@ -333,7 +823,11 @@ object DummyPlayerService {
         username: String,
         spawnPos: Vector3d,
         spawnRot: Rotation3f,
-        world: World
+        world: World,
+        roleName: String,
+        ping: Long,
+        immune: Boolean,
+        persistent: Boolean
     ) {
         // Core Reference & Tracking
         chunkTracker.setDefaultMaxSectionsPerSecond(dummyRef)
@@ -352,11 +846,6 @@ object DummyPlayerService {
         playerComponent.init(uuid, dummyRef)
         playerComponent.playerConfigData.cleanup(Universe.get())
 
-//        if (playerComponent.inventory == null) {
-//            // Look up how Hytale initializes inventories. It usually looks something like this:
-//            // playerComponent.inventory = PlayerInventory()
-//        }
-
         // Set View Radius
         val viewRadiusChunks = 4
         playerComponent.clientViewRadius = viewRadiusChunks * 32
@@ -368,17 +857,35 @@ object DummyPlayerService {
         holder.putComponent(PlayerSkinComponent.getComponentType(), PlayerSkinComponent(safeSkin))
         if (dummyModel != null) {
             holder.putComponent(ModelComponent.getComponentType(), ModelComponent(dummyModel))
-            dummyModel.boundingBox?.let { holder.addComponent(BoundingBox.getComponentType(), BoundingBox(it)) }
+            dummyModel.boundingBox?.let { holder.putComponent(BoundingBox.getComponentType(), BoundingBox(it)) }
         }
         holder.putComponent(Nameplate.getComponentType(), Nameplate(username))
         holder.putComponent(DisplayNameComponent.getComponentType(), DisplayNameComponent(Message.raw(username)))
         holder.putComponent(PersistentDisplayName.getComponentType(), PersistentDisplayName(Message.raw(username)))
-//        holder.putComponent(Entit)
+
         // NPC Specifics
-        holder.addComponent(DummyPlayerComponent.getComponentType(), DummyPlayerComponent())
-        val npcEntity = createNPCEntity(holder, spawnPos, spawnRot, world)
+        val dummyComp = DummyPlayerComponent().apply {
+            isImmune = immune
+            isPersistent = persistent
+            savedSkinJson = serializeSkin(safeSkin)
+            simulatedPingMs = ping
+        }
+        holder.putComponent(DummyPlayerComponent.getComponentType(), dummyComp)
+        val npcEntity = createNPCEntity(holder, spawnPos, spawnRot, world, roleName)
         if (npcEntity == null) {
             println("[DummyPlayer] WARNING: Spawning dummy without NPC AI components because role failed to load.")
+        } else {
+            val appearanceName = npcEntity.role?.appearanceName
+            if (appearanceName != null && !appearanceName.equals("Player", ignoreCase = true)) {
+                val roleModelAsset = ModelAsset.getAssetMap().getAsset(appearanceName)
+                if (roleModelAsset != null) {
+                    val scaledModel = Model.createScaledModel(roleModelAsset, 1.0f)
+                    holder.putComponent(ModelComponent.getComponentType(), ModelComponent(scaledModel))
+                    scaledModel.boundingBox?.let {
+                        holder.putComponent(BoundingBox.getComponentType(), BoundingBox(it))
+                    }
+                }
+            }
         }
 
 

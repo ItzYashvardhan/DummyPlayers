@@ -16,6 +16,7 @@ import me.justlime.dummyplayer.network.DummyPacketHandler
 import me.justlime.dummyplayer.service.DummyControllerService
 import me.justlime.dummyplayer.service.DummyInputQueue
 import me.justlime.dummyplayer.service.DummyPlayerService
+import me.justlime.dummyplayer.service.DummyHealthHudService
 import me.justlime.dummyplayer.service.DummyUIProxyService
 import me.justlime.dummyplayer.ui.UIManager
 
@@ -106,8 +107,10 @@ class ListenerManager(val plugin: DummyPlayerPlugin) {
         plugin.eventRegistry.register(PlayerDisconnectEvent::class.java) { event ->
             val uuid = event.playerRef.uuid
             DummyUIProxyService.unbindPlayer(uuid)
+            DummyHealthHudService.cleanupViewer(uuid)
             UIManager.cleanup(uuid)
             if (event.playerRef.packetHandler is DummyPacketHandler) {
+                DummyHealthHudService.onDummyRemoved(uuid)
                 println("[DummyEvent] PlayerDisconnect: ${event.playerRef.username} disconnected. Reason: ${event.disconnectReason}")
             }
         }

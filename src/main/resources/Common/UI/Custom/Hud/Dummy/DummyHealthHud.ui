@@ -1,0 +1,58 @@
+$C = "../../Common.ui";
+
+Group {
+  Anchor: (Top: 18, Right: 18, Width: 308, Height: 84);
+  LayoutMode: Top;
+
+  $C.@SimpleContainer #DummyHealthPanel {
+    Padding: (Horizontal: 12, Vertical: 10);
+    LayoutMode: Top;
+
+    Group {
+      LayoutMode: Left;
+      Anchor: (Height: 22);
+
+      Label #DummyNameLabel {
+        FlexWeight: 1;
+        Text: "Dummy";
+        Style: (
+          FontSize: 16,
+          RenderBold: true,
+          TextColor: #ffffff,
+          VerticalAlignment: Center
+        );
+      }
+
+      Label #StatusLabel {
+        Text: "PLAYER";
+        Style: (
+          FontSize: 12,
+          RenderBold: true,
+          RenderUppercase: true,
+          TextColor: #7a9cc6,
+          VerticalAlignment: Center
+        );
+      }
+    }
+
+    ProgressBar #HealthBar {
+      Anchor: (Top: 6, Bottom: 6, Width: 284, Height: 6);
+      Background: "../../Common/ProgressBar.png";
+      BarTexturePath: "HealthBarFill.png";
+      EffectTexturePath: "HealthBarEffect.png";
+      EffectWidth: 102;
+      EffectHeight: 58;
+      EffectOffset: 74;
+      Value: 1.0;
+    }
+
+    Label #HealthTextLabel {
+      Text: "100 / 100 HP";
+      Style: (
+        FontSize: 13,
+        TextColor: #c9d1d9,
+        VerticalAlignment: Center
+      );
+    }
+  }
+}

@@ -12,6 +12,8 @@ import com.hypixel.hytale.server.core.command.system.basecommands.AbstractPlayer
 import com.hypixel.hytale.server.core.universe.PlayerRef
 import com.hypixel.hytale.server.core.universe.world.World
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore
+import com.hypixel.hytale.server.npc.asset.builder.BuilderInfo
+import com.hypixel.hytale.server.npc.commands.NPCCommand
 import me.justlime.dummyplayer.DummyPermission
 
 class CreateDummyBulkLocationVariant : AbstractPlayerCommand("Create multiple dummies at location") {
@@ -27,6 +29,9 @@ class CreateDummyBulkLocationVariant : AbstractPlayerCommand("Create multiple du
     private val stackArgument: OptionalArg<Boolean> = withOptionalArg("stack", "Spawn all on single position", ArgTypes.BOOLEAN)
     private val centerArgument: OptionalArg<Boolean> = withOptionalArg("center", "Center formation around player", ArgTypes.BOOLEAN)
     private val gapArgument: OptionalArg<Float> = withOptionalArg("gap", "Gap between dummies", ArgTypes.FLOAT)
+    private val roleArg: OptionalArg<BuilderInfo> = withOptionalArg("role", "NPC role for the dummies", NPCCommand.NPC_ROLE)
+    private val immuneArg: OptionalArg<Boolean> = withOptionalArg("immune", "Take hits with 0 damage", ArgTypes.BOOLEAN)
+    private val persistentArg: OptionalArg<Boolean> = withOptionalArg("persistent", "Persist player data and auto-join on restart", ArgTypes.BOOLEAN)
 
     init {
         requirePermission(DummyPermission.CREATE)
@@ -50,6 +55,9 @@ class CreateDummyBulkLocationVariant : AbstractPlayerCommand("Create multiple du
             yawRot = yawArg.get(context),
             pitchRot = pitchArg.get(context),
             rollRot = rollArg.get(context),
+            roleName = roleArg.get(context)?.keyName,
+            immune = immuneArg.get(context) ?: false,
+            persistent = persistentArg.get(context) ?: false,
         )
     }
 }

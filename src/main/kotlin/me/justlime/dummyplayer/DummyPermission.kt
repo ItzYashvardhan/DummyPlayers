@@ -9,6 +9,7 @@ object DummyPermission {
     const val CREATE = "$COMMAND_BASE.create"
     const val CLONE = "$COMMAND_BASE.clone"
     const val DELETE = "$COMMAND_BASE.delete"
+    const val HUD = "$COMMAND_BASE.hud"
 
 
     fun fromCommand(input: String): String{

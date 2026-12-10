@@ -8,6 +8,8 @@ import com.hypixel.hytale.server.core.command.system.basecommands.AbstractPlayer
 import com.hypixel.hytale.server.core.universe.PlayerRef
 import com.hypixel.hytale.server.core.universe.world.World
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore
+import com.hypixel.hytale.server.npc.asset.builder.BuilderInfo
+import com.hypixel.hytale.server.npc.commands.NPCCommand
 import me.justlime.dummyplayer.DummyPermission
 
 class CreateDummySimpleVariant : AbstractPlayerCommand("Create a single dummy") {
@@ -17,6 +19,9 @@ class CreateDummySimpleVariant : AbstractPlayerCommand("Create a single dummy") 
 
     private val nameArgument = withRequiredArg("name", "Provide Player Name", ArgTypes.STRING)
     private val pingArg = withOptionalArg("ping", "Simulated ping in ms", ArgTypes.INTEGER)
+    private val roleArg = withOptionalArg("role", "NPC role for the dummy", NPCCommand.NPC_ROLE)
+    private val immuneArg = withOptionalArg("immune", "Take hits with 0 damage", ArgTypes.BOOLEAN)
+    private val persistentArg = withOptionalArg("persistent", "Persist player data and auto-join on restart", ArgTypes.BOOLEAN)
 
     override fun execute(context: CommandContext, store: Store<EntityStore>, refStore: Ref<EntityStore>, playerRef: PlayerRef, world: World) {
         DummySpawnLogic.executeSpawn(
@@ -26,6 +31,9 @@ class CreateDummySimpleVariant : AbstractPlayerCommand("Create a single dummy") 
             ref = refStore,
             name = nameArgument.get(context),
             ping = (pingArg.get(context) ?: 0).toLong(),
+            roleName = roleArg.get(context)?.keyName,
+            immune = immuneArg.get(context) ?: false,
+            persistent = persistentArg.get(context) ?: false,
         )
     }
 }

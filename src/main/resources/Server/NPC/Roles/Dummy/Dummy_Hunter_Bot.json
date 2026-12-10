@@ -1,0 +1,156 @@
+{
+  "Type": "Generic",
+  "Appearance": "Player",
+  "DefaultNPCAttitude": "Ignore",
+  "DefaultPlayerAttitude": "Ignore",
+  "MaxHealth": 100,
+  "DropList": "Empty",
+  "KnockbackScale": 1,
+  "NameTranslationKey": "server.npcRoles.Dummy_Hunter_Bot.name",
+  "MotionControllerList": [
+    {
+      "Type": "Walk",
+      "MaxWalkSpeed": 7.5,
+      "Gravity": 10,
+      "RunThreshold": 0.3,
+      "MaxClimbHeight": 1.5,
+      "MaxDropHeight": 3,
+      "MaxFallSpeed": 15,
+      "MaxRotationSpeed": 360,
+      "Acceleration": 14
+    }
+  ],
+  "Instructions": [
+    {
+      "$Comment": "Engage in melee combat when within attack range with unobstructed line of sight",
+      "Sensor": {
+        "Type": "DummyFindHuntTarget",
+        "Range": 3.2,
+        "TargetPlayers": true,
+        "TargetNPCs": true,
+        "IgnoreOwnRole": true,
+        "RequireLineOfSight": true
+      },
+      "BodyMotion": {
+        "Type": "Seek",
+        "StopDistance": 1.4,
+        "SlowDownDistance": 3.0,
+        "RelativeSpeed": 0.95
+      },
+      "HeadMotion": {
+        "Type": "Aim"
+      },
+      "Actions": [
+        {
+          "Type": "DummyCombatAttack",
+          "AttackPause": 0.45,
+          "MeleeConeAngle": 70,
+          "DamageFriendlies": true,
+          "FallbackAttack": "Root_NPC_Attack_Melee"
+        }
+      ]
+    },
+    {
+      "$Comment": "If out of blocks AND target requires bridging or climbing blocks, loot nearest reachable chest",
+      "Sensor": {
+        "Type": "DummyNeedsBlocks"
+      },
+      "Instructions": [
+        {
+          "Sensor": {
+            "Type": "DummyFindLootableChest",
+            "Range": 48,
+            "MaxHeight": 16
+          },
+          "Instructions": [
+            {
+              "Sensor": {
+                "Type": "DummyFindObstacle",
+                "Range": 1.35
+              },
+              "BodyMotion": {
+                "Type": "Nothing"
+              },
+              "HeadMotion": {
+                "Type": "Watch"
+              },
+              "Actions": [
+                {
+                  "Type": "DummyPlayerDestroyBlock",
+                  "Range": 4.5,
+                  "HitInterval": 0.25,
+                  "AutoEquipBestTool": true
+                }
+              ]
+            },
+            {
+              "Sensor": {
+                "Type": "DummyFindLootableChest",
+                "Range": 48,
+                "MaxHeight": 16
+              },
+              "BodyMotion": {
+                "Type": "Seek",
+                "SlowDownDistance": 4,
+                "StopDistance": 1.8,
+                "HeightDifference": [ -4, 4 ],
+                "Reachable": false
+              },
+              "HeadMotion": {
+                "Type": "Watch"
+              },
+              "Actions": [
+                {
+                  "Type": "DummyLootChestBlocks",
+                  "Range": 3.5,
+                  "OpenDelay": 0.55
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "$Comment": "Hunt nearest entity within 4 chunks (128 blocks) using hybrid Seek + 3D A* (Walk < Jump/Mantle < Staircase/Bridge < Break)",
+      "Sensor": {
+        "Type": "DummyFindHuntTarget",
+        "Range": 128,
+        "TargetPlayers": true,
+        "TargetNPCs": true,
+        "IgnoreOwnRole": true
+      },
+      "BodyMotion": {
+        "Type": "DummySmartPath",
+        "WalkSpeed": 0.85,
+        "SneakSpeed": 0.42,
+        "StopDistance": 2.0,
+        "JumpChance": 0.75,
+        "AllowBridge": true,
+        "AllowBreak": true,
+        "ReplanInterval": 2.5
+      },
+      "HeadMotion": {
+        "Type": "DummySmartPathLook"
+      },
+      "Actions": [
+        {
+          "Type": "DummySmartPathExecute",
+          "PlaceInterval": 0.18,
+          "HitInterval": 0.22,
+          "DamageScale": 1.0,
+          "AutoEquipBestTool": true
+        }
+      ]
+    },
+    {
+      "$Comment": "Wait calmly when no target entity is within 4 chunks",
+      "Sensor": {
+        "Type": "Any"
+      },
+      "BodyMotion": {
+        "Type": "Nothing"
+      }
+    }
+  ]
+}

@@ -12,6 +12,8 @@ import com.hypixel.hytale.server.core.command.system.basecommands.AbstractPlayer
 import com.hypixel.hytale.server.core.universe.PlayerRef
 import com.hypixel.hytale.server.core.universe.world.World
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore
+import com.hypixel.hytale.server.npc.asset.builder.BuilderInfo
+import com.hypixel.hytale.server.npc.commands.NPCCommand
 import me.justlime.dummyplayer.DummyPermission
 
 class CreateDummyLocationVariant : AbstractPlayerCommand("Create dummy at location") {
@@ -24,6 +26,9 @@ class CreateDummyLocationVariant : AbstractPlayerCommand("Create dummy at locati
     private val yawArg: OptionalArg<RelativeFloat> = withOptionalArg("yaw", "Yaw rotation", ArgTypes.RELATIVE_FLOAT)
     private val pitchArg: OptionalArg<RelativeFloat> = withOptionalArg("pitch", "Pitch rotation", ArgTypes.RELATIVE_FLOAT)
     private val rollArg: OptionalArg<RelativeFloat> = withOptionalArg("roll", "Roll rotation", ArgTypes.RELATIVE_FLOAT)
+    private val roleArg: OptionalArg<BuilderInfo> = withOptionalArg("role", "NPC role for the dummy", NPCCommand.NPC_ROLE)
+    private val immuneArg: OptionalArg<Boolean> = withOptionalArg("immune", "Take hits with 0 damage", ArgTypes.BOOLEAN)
+    private val persistentArg: OptionalArg<Boolean> = withOptionalArg("persistent", "Persist player data and auto-join on restart", ArgTypes.BOOLEAN)
 
     init {
         requirePermission(DummyPermission.CREATE)
@@ -42,7 +47,10 @@ class CreateDummyLocationVariant : AbstractPlayerCommand("Create dummy at locati
             zCoord = zArg.get(context),
             yawRot = yawArg.get(context),
             pitchRot = pitchArg.get(context),
-            rollRot = rollArg.get(context)
+            rollRot = rollArg.get(context),
+            roleName = roleArg.get(context)?.keyName,
+            immune = immuneArg.get(context) ?: false,
+            persistent = persistentArg.get(context) ?: false,
         )
     }
 }

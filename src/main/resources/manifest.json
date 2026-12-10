@@ -12,7 +12,8 @@
   "Website": "https://discord.gg/rVsUJ4keZN",
   "ServerVersion": ">=0.7.0",
   "Dependencies": {
-    "Hytale:DamageModule": "*"
+    "Hytale:DamageModule": "*",
+    "Hytale:NPC": "*"
   },
   "OptionalDependencies": {
 

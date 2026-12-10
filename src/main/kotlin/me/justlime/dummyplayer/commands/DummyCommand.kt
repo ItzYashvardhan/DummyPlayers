@@ -8,7 +8,7 @@ import com.hypixel.hytale.server.core.universe.Universe
 import me.justlime.dummyplayer.DummyPlayerPlugin
 import me.justlime.dummyplayer.commands.subcommand.chat.ChatDummyCommand
 import me.justlime.dummyplayer.commands.subcommand.delete.DeleteDummyCommand
-import me.justlime.dummyplayer.commands.subcommand.set.SetSkinCommand
+import me.justlime.dummyplayer.commands.subcommand.hud.HudDummyCommand
 import me.justlime.dummyplayer.commands.subcommand.create.CreateDummyCommand
 import me.justlime.dummyplayer.commands.subcommand.set.SetCommand
 import me.justlime.dummyplayer.ui.UIManager
@@ -21,7 +21,7 @@ class DummyCommand(plugin: DummyPlayerPlugin) : AbstractCommand("dummy", "Manage
         addSubCommand(CreateDummyCommand())
         addSubCommand(ChatDummyCommand())
         addSubCommand(DeleteDummyCommand())
-        addSubCommand(SetSkinCommand())
+        addSubCommand(HudDummyCommand())
         addSubCommand(SetCommand(plugin))
     }
 

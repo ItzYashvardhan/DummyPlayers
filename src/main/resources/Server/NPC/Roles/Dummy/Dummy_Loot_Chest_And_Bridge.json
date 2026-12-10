@@ -1,0 +1,157 @@
+{
+  "Type": "Generic",
+  "Appearance": "Player",
+  "DefaultNPCAttitude": "Ignore",
+  "DefaultPlayerAttitude": "Ignore",
+  "MaxHealth": 100,
+  "DropList": "Empty",
+  "KnockbackScale": 1,
+  "NameTranslationKey": "server.npcRoles.Dummy_Loot_Chest_And_Bridge.name",
+  "MotionControllerList": [
+    {
+      "Type": "Walk",
+      "MaxWalkSpeed": 7,
+      "Gravity": 10,
+      "RunThreshold": 0.3,
+      "MaxClimbHeight": 1.5,
+      "MaxDropHeight": 3,
+      "MaxFallSpeed": 15,
+      "MaxRotationSpeed": 360,
+      "Acceleration": 12
+    }
+  ],
+  "Instructions": [
+    {
+      "$Comment": "If carrying placeable blocks, find an unvisited disconnected island, clear blocking obstacles like a player, and 1xN sneak-bridge across",
+      "Sensor": {
+        "Type": "DummyHasPlaceableBlock"
+      },
+      "Instructions": [
+        {
+          "Sensor": {
+            "Type": "DummyFindIsland",
+            "Range": 48,
+            "MaxHeight": 12
+          },
+          "Instructions": [
+            {
+              "$Comment": "Break any non-container solid block obstructing the path or bridge headroom",
+              "Sensor": {
+                "Type": "DummyFindObstacle",
+                "Range": 1.35
+              },
+              "BodyMotion": {
+                "Type": "Nothing"
+              },
+              "HeadMotion": {
+                "Type": "Watch"
+              },
+              "Actions": [
+                {
+                  "Type": "DummyPlayerDestroyBlock",
+                  "Range": 4.5,
+                  "HitInterval": 0.25,
+                  "AutoEquipBestTool": true
+                }
+              ]
+            },
+            {
+              "Sensor": {
+                "Type": "DummyFindIsland",
+                "Range": 48,
+                "MaxHeight": 12
+              },
+              "BodyMotion": {
+                "Type": "DummyBridge",
+                "WalkSpeed": 0.7,
+                "SneakSpeed": 0.42,
+                "StopDistance": 1.2
+              },
+              "HeadMotion": {
+                "Type": "DummyBridgeLook"
+              },
+              "Actions": [
+                {
+                  "Type": "DummyBridgeStep",
+                  "PlaceInterval": 0.18
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "Sensor": {
+            "Type": "Any"
+          },
+          "BodyMotion": {
+            "Type": "Nothing"
+          }
+        }
+      ]
+    },
+    {
+      "$Comment": "Otherwise find the nearest reachable chest with placeable blocks, clear obstacles if blocked, open chest briefly, and loot",
+      "Sensor": {
+        "Type": "DummyFindLootableChest",
+        "Range": 64,
+        "MaxHeight": 16
+      },
+      "Instructions": [
+        {
+          "$Comment": "Break any non-container solid block obstructing the path to the chest",
+          "Sensor": {
+            "Type": "DummyFindObstacle",
+            "Range": 1.35
+          },
+          "BodyMotion": {
+            "Type": "Nothing"
+          },
+          "HeadMotion": {
+            "Type": "Watch"
+          },
+          "Actions": [
+            {
+              "Type": "DummyPlayerDestroyBlock",
+              "Range": 4.5,
+              "HitInterval": 0.25,
+              "AutoEquipBestTool": true
+            }
+          ]
+        },
+        {
+          "Sensor": {
+            "Type": "DummyFindLootableChest",
+            "Range": 64,
+            "MaxHeight": 16
+          },
+          "BodyMotion": {
+            "Type": "Seek",
+            "SlowDownDistance": 4,
+            "StopDistance": 1.8,
+            "HeightDifference": [ -4, 4 ],
+            "Reachable": false
+          },
+          "HeadMotion": {
+            "Type": "Watch"
+          },
+          "Actions": [
+            {
+              "Type": "DummyLootChestBlocks",
+              "Range": 3.5,
+              "OpenDelay": 0.55
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "$Comment": "Wait safely when no chest blocks or target islands are available",
+      "Sensor": {
+        "Type": "Any"
+      },
+      "BodyMotion": {
+        "Type": "Nothing"
+      }
+    }
+  ]
+}
